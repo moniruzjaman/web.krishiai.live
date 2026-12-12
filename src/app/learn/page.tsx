@@ -432,7 +432,7 @@ export default function LearnPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {CABI_PRACTICE_GAMES.map((game) => (
-              <a key={game.id} href="https://cabi.krishiai.live/?tab=learn" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-violet-100 dark:border-violet-900 bg-violet-50/50 dark:bg-violet-950/20 p-3">
+              <a key={game.id} href="https://cabi.krishiai.live/?tab=learn&pillar=practice" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-violet-100 dark:border-violet-900 bg-violet-50/50 dark:bg-violet-950/20 p-3">
                 <div className="text-[12px] font-bold text-gray-900 dark:text-gray-100">{game.title} <span className="font-normal text-gray-500">({game.en})</span></div>
                 <p className="mt-1 text-[10px] text-gray-600 dark:text-gray-300">{game.desc}</p>
                 <div className="mt-2 text-[10px] font-semibold text-violet-700 dark:text-violet-300">{game.duration} · CABI-তে অনুশীলন করুন ↗</div>
