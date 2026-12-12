@@ -50,16 +50,6 @@ const STORAGE_KEYS = {
   dismissed: "krishi_location_prompt_dismissed",
 };
 
-const DHAKA_FALLBACK: LocationInfo = {
-  lat: 23.8103,
-  lon: 90.4125,
-  accuracy: 0,
-  district: "ঢাকা",
-  upazila: "",
-  city: "ঢাকা",
-  address: "",
-};
-
 function getStoredLocation(): LocationInfo | null {
   try {
     const lat = Number(localStorage.getItem(STORAGE_KEYS.lat));
@@ -69,9 +59,9 @@ function getStoredLocation(): LocationInfo | null {
       lat,
       lon,
       accuracy: 0,
-      district: localStorage.getItem(STORAGE_KEYS.district) || "ঢাকা",
+      district: localStorage.getItem(STORAGE_KEYS.district) || "",
       upazila: localStorage.getItem(STORAGE_KEYS.upazila) || "",
-      city: localStorage.getItem(STORAGE_KEYS.city) || "ঢাকা",
+      city: localStorage.getItem(STORAGE_KEYS.city) || "",
       address: localStorage.getItem(STORAGE_KEYS.address) || "",
     };
   } catch {
@@ -102,13 +92,13 @@ async function reverseGeocode(lat: number, lon: number): Promise<Pick<LocationIn
     if (!res.ok) throw new Error("Nominatim failed");
     const geo = await res.json();
     const addr = geo.address || {};
-    const district = addr.state_district || addr.state || addr.county || addr.city || "ঢাকা";
+    const district = addr.state_district || addr.state || addr.county || addr.city || "";
     const upazila = addr.city_district || addr.county || addr.town || addr.village || "";
-    const city = addr.city || addr.town || addr.county || district;
+    const city = addr.city || addr.town || addr.county || district || "";
     const address = geo.display_name || "";
     return { district, upazila, city, address };
   } catch {
-    return { district: "ঢাকা", upazila: "", city: "ঢাকা", address: "" };
+    return { district: "", upazila: "", city: "", address: "" };
   }
 }
 
@@ -141,7 +131,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   // Request location explicitly
   const requestLocation = useCallback(async () => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setLocation(getStoredLocation() || DHAKA_FALLBACK);
+      setLocation(getStoredLocation());
       setPermission("unavailable");
       setLoading(false);
       return;
@@ -166,7 +156,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(STORAGE_KEYS.permission, "denied");
       }
       const stored = getStoredLocation();
-      setLocation(stored || DHAKA_FALLBACK);
+      setLocation(stored);
       setLoading(false);
     }
   }, [processPosition]);
@@ -184,7 +174,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setPermission("unavailable");
-      setLocation(DHAKA_FALLBACK);
+      setLocation(getStoredLocation());
       setLoading(false);
       return;
     }
@@ -234,9 +224,9 @@ export function LocationProvider({ children }: { children: ReactNode }) {
         await processPosition(pos);
       },
       () => {
-        // Failed — use stored or fallback
+        // Failed — retain only a previously stored location for non-live display
         const stored = getStoredLocation();
-        setLocation(stored || DHAKA_FALLBACK);
+        setLocation(stored);
         setLoading(false);
       },
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
@@ -353,10 +343,10 @@ export function LocationProvider({ children }: { children: ReactNode }) {
             <span className="text-lg">⚠️</span>
             <div className="flex-1 min-w-0">
               <div className="text-amber-800 text-[11px] font-semibold">
-                লোকেশন অনুমতি দেওয়া হয়নি — ঢাকার তথ্য দেখানো হচ্ছে
+                লোকেশন অনুমতি দেওয়া হয়নি — স্থানীয় তথ্য দেখাতে লোকেশন চালু করুন
               </div>
               <div className="text-amber-600 text-[10px]">
-                ব্রাউজার সেটিংস থেকে লোকেশন অনুমতি দিন
+                ব্রাউজার সেটিংস থেকে লোকেশন অনুমতি দিন; অনুমতি না দিলে স্থানীয় আবহাওয়া দেখানো হবে না
               </div>
             </div>
             <button
