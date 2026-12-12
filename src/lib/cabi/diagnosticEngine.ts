@@ -33,6 +33,8 @@ interface EnvInfo {
   temp?: number;
   humidity?: number;
   rainfall?: number;
+  leafWetnessHours?: number;
+  windSpeed?: number;
 }
 
 interface DiseaseTriangleAssessment {
@@ -316,11 +318,16 @@ export function assessDiseaseTriangle(
 
   // Environment assessment
   if (envInfo) {
-    const { temp, humidity, rainfall } = envInfo;
-    if (humidity && humidity > 80 && temp && temp >= 26 && temp <= 35) {
-      assessment.environment = 'High humidity + optimal temperature = High fungal blast/blight risk';
+    const { temp, humidity, rainfall, leafWetnessHours } = envInfo;
+    if (humidity !== undefined && humidity > 80 && temp !== undefined && temp >= 26 && temp <= 35) {
+      assessment.environment = leafWetnessHours !== undefined && leafWetnessHours >= 8
+        ? 'High humidity + optimal temperature + prolonged leaf wetness = elevated fungal blast/blight favourability'
+        : 'High humidity + optimal temperature = elevated fungal blast/blight favourability';
       if (assessment.riskLevel !== 'high') assessment.riskLevel = 'high';
       assessment.fieldObservationGuidance.push('Monitor leaf wetness duration and canopy humidity throughout day');
+      if (leafWetnessHours !== undefined && leafWetnessHours < 8) {
+        assessment.fieldObservationGuidance.push('Recorded leaf wetness is below the 8-hour reference; verify local crop/disease thresholds before interpreting risk');
+      }
     } else if (humidity && humidity > 85) {
       assessment.environment = 'Very high humidity = High bacterial blight risk';
       if (assessment.riskLevel !== 'high') assessment.riskLevel = 'high';
