@@ -53,9 +53,9 @@ function defaultSowingDate(): string {
 
 // ── Location hook (bridges LocationContext → KWI GeoLocation) ───────────────
 export function useKwiGeoLocation(): GeoLocation | null {
-  const { location } = useLocation();
+  const { location, permission } = useLocation();
   return useMemo(() => {
-    if (!location) return null;
+    if (!location || permission !== "granted") return null;
     return {
       latitude: location.lat,
       longitude: location.lon,
@@ -63,7 +63,7 @@ export function useKwiGeoLocation(): GeoLocation | null {
       district: location.district || "",
       country: "বাংলাদেশ",
     };
-  }, [location]);
+  }, [location, permission]);
 }
 
 // ── Live clock hook (ticks for realtime datetime display) ───────────────────
