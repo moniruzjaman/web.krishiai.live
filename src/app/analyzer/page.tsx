@@ -487,7 +487,8 @@ export default function CABIDiagnosisPage() {
             latitude: String(coords.latitude),
             longitude: String(coords.longitude),
             current: "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m",
-            daily: "precipitation_sum",
+            hourly: "precipitation",
+            past_days: "1",
             timezone: "auto",
             forecast_days: "1",
           });
@@ -495,7 +496,16 @@ export default function CABIDiagnosisPage() {
           if (!response.ok) throw new Error("আবহাওয়ার তথ্য পাওয়া যায়নি।");
           const payload = await response.json();
           const current = payload.current || {};
-          const rainfall = payload.daily?.precipitation_sum?.[0];
+          const hourlyTimes: string[] = payload.hourly?.time || [];
+          const hourlyRain: number[] = payload.hourly?.precipitation || [];
+          const latestObservedIndex = hourlyTimes.reduce(
+            (latest, time, index) => time <= (current.time || "") ? index : latest,
+            -1,
+          );
+          const rainfall = latestObservedIndex >= 0
+            ? hourlyRain.slice(Math.max(0, latestObservedIndex - 23), latestObservedIndex + 1)
+                .reduce((total, value) => total + (Number.isFinite(value) ? value : 0), 0)
+            : undefined;
           setManualWeather({
             temperatureC: Number.isFinite(current.temperature_2m) ? String(current.temperature_2m) : "",
             humidity: Number.isFinite(current.relative_humidity_2m) ? String(current.relative_humidity_2m) : "",
