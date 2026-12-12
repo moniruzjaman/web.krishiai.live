@@ -101,10 +101,22 @@ function stripStructuredJson(text: string) {
   return text.slice(0, s).trim() + text.slice(e + endMarker.length).trim();
 }
 
-function compressImage(dataUrl: string, maxChars: number = MAX_IMAGE_CHARS): string {
-  if (dataUrl.length <= maxChars) return dataUrl;
-  // Truncate oversized images
-  return dataUrl.slice(0, maxChars);
+function hasOversizedInlineImage(body: any): boolean {
+  if (typeof body?.image === "string" && body.image.startsWith("data:image/") && body.image.length > MAX_IMAGE_CHARS) {
+    return true;
+  }
+  if (!Array.isArray(body?.messages)) return false;
+  return body.messages.some((message: any) =>
+    Array.isArray(message?.content) &&
+    message.content.some((block: any) => {
+      const base64Data = block?.source?.type === "base64" ? block.source.data : null;
+      const imageUrl = block?.image_url?.url;
+      return (
+        (typeof base64Data === "string" && base64Data.length > MAX_IMAGE_CHARS) ||
+        (typeof imageUrl === "string" && imageUrl.startsWith("data:image/") && imageUrl.length > MAX_IMAGE_CHARS)
+      );
+    }),
+  );
 }
 
 function extractPlainUserText(messages: any[]): string {
@@ -365,8 +377,7 @@ function normalizeToMessages(body: any): {
   if (textParts.length > 0) content.push({ type: "text", text: textParts.join("\n") });
 
   if (image) {
-    const compressed = compressImage(image);
-    const match = compressed.match(/^data:([^;]+);base64,(.+)$/);
+    const match = image.match(/^data:([^;]+);base64,(.+)$/);
     if (match) content.push({ type: "image", source: { type: "base64", media_type: match[1], data: match[2] } });
   }
 
@@ -403,6 +414,17 @@ export async function POST(req: NextRequest) {
     }
 
     const rawBody = await req.json();
+    if (hasOversizedInlineImage(rawBody)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "ছবির আকার বেশি। অনুগ্রহ করে ছবিটি ছোট করে বা কম রেজোলিউশনে আবার আপলোড করুন।",
+          code: "IMAGE_TOO_LARGE",
+          maxImageChars: MAX_IMAGE_CHARS,
+        },
+        { status: 413 },
+      );
+    }
     const { messages, crop, district, infectedPart, eliminationAnswers, triangleAnswers } = normalizeToMessages(rawBody);
 
     if (!messages.length) {
