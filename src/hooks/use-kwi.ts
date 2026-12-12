@@ -3,7 +3,7 @@
  *
  * Dependency-free re-implementation of the KWI data layer:
  * - No react-query / no zustand: plain React state + memoized engine calls.
- * - Location comes from the shared LocationContext (GPS + Dhaka fallback).
+ * - Location comes from the shared LocationContext; no synthetic district is substituted when location is unavailable.
  * - Language comes from the shared LanguageContext (Bangla first).
  * - Active crop selection is persisted in localStorage.
  *
@@ -84,9 +84,9 @@ export function useNow(intervalMs: number = 30_000): Date | null {
 
 // ── Realtime location status (for "authentic location" UI feedback) ─────────
 export interface KwiLocationStatus {
-  /** True when real GPS fix (LocationContext) is in use; false = Dhaka fallback. */
+  /** True when a real GPS fix (LocationContext) is in use. */
   isLive: boolean;
-  /** GPS horizontal accuracy in meters (0 when unknown/fallback). */
+  /** GPS horizontal accuracy in meters (0 when unknown). */
   accuracy: number;
   /** Whether a GPS watcher is currently active. */
   watching: boolean;
