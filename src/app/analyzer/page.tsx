@@ -446,6 +446,77 @@ export default function CABIDiagnosisPage() {
     Record<string, string>
   >({});
   const [description, setDescription] = useState("");
+  const [manualWeather, setManualWeather] = useState({
+    temperatureC: "",
+    humidity: "",
+    rainfall24h: "",
+    leafWetnessHours: "",
+    windSpeed: "",
+  });
+  const [liveWeather, setLiveWeather] = useState<{
+    source: "live";
+    provider: "open-meteo";
+    fetchedAt: string;
+  } | null>(null);
+  const [liveLocationConfirmed, setLiveLocationConfirmed] = useState(false);
+  const [weatherLoading, setWeatherLoading] = useState(false);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
+
+  const updateManualWeather = (field: keyof typeof manualWeather, value: string) => {
+    setManualWeather((previous) => ({ ...previous, [field]: value }));
+    setLiveWeather(null);
+    setWeatherError(null);
+  };
+
+  const fetchFieldWeather = () => {
+    if (!liveLocationConfirmed) {
+      setWeatherError("আগে নিশ্চিত করুন যে ডিভাইসটি আক্রান্ত ফসলের জমিতেই আছে।");
+      return;
+    }
+    if (!navigator.geolocation) {
+      setWeatherError("এই ডিভাইসে অবস্থান সেবা পাওয়া যাচ্ছে না। চাইলে আবহাওয়ার তথ্য হাতে লিখুন।");
+      return;
+    }
+
+    setWeatherLoading(true);
+    setWeatherError(null);
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => {
+        try {
+          const params = new URLSearchParams({
+            latitude: String(coords.latitude),
+            longitude: String(coords.longitude),
+            current: "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m",
+            daily: "precipitation_sum",
+            timezone: "auto",
+            forecast_days: "1",
+          });
+          const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`);
+          if (!response.ok) throw new Error("আবহাওয়ার তথ্য পাওয়া যায়নি।");
+          const payload = await response.json();
+          const current = payload.current || {};
+          const rainfall = payload.daily?.precipitation_sum?.[0];
+          setManualWeather({
+            temperatureC: Number.isFinite(current.temperature_2m) ? String(current.temperature_2m) : "",
+            humidity: Number.isFinite(current.relative_humidity_2m) ? String(current.relative_humidity_2m) : "",
+            rainfall24h: Number.isFinite(rainfall) ? String(rainfall) : "",
+            leafWetnessHours: "",
+            windSpeed: Number.isFinite(current.wind_speed_10m) ? String(current.wind_speed_10m) : "",
+          });
+          setLiveWeather({ source: "live", provider: "open-meteo", fetchedAt: new Date().toISOString() });
+        } catch (error) {
+          setWeatherError(error instanceof Error ? error.message : "আবহাওয়ার তথ্য আনতে সমস্যা হয়েছে।");
+        } finally {
+          setWeatherLoading(false);
+        }
+      },
+      () => {
+        setWeatherError("অবস্থান অনুমতি পাওয়া যায়নি। হাতে আবহাওয়ার তথ্য দিন; নির্ণয় চালাতে লাইভ আবহাওয়া জরুরি নয়।");
+        setWeatherLoading(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
+  };
 
   // ── Crop search ──
   const [cropSearch, setCropSearch] = useState("");
@@ -573,6 +644,23 @@ export default function CABIDiagnosisPage() {
           infectedPart: selectedPart,
           eliminationAnswers,
           triangleAnswers,
+          weatherContext: (() => {
+            const values = {
+              temperatureC: manualWeather.temperatureC.trim() === "" ? undefined : Number(manualWeather.temperatureC),
+              humidity: manualWeather.humidity.trim() === "" ? undefined : Number(manualWeather.humidity),
+              rainfall24h: manualWeather.rainfall24h.trim() === "" ? undefined : Number(manualWeather.rainfall24h),
+              leafWetnessHours: manualWeather.leafWetnessHours.trim() === "" ? undefined : Number(manualWeather.leafWetnessHours),
+              windSpeed: manualWeather.windSpeed.trim() === "" ? undefined : Number(manualWeather.windSpeed),
+            };
+            const hasValues = Object.values(values).some((value) => value !== undefined && Number.isFinite(value));
+            return hasValues ? {
+              ...values,
+              source: liveWeather ? "live" : "manual",
+              provider: liveWeather?.provider || "manual",
+              fetchedAt: liveWeather?.fetchedAt,
+              locationConfirmed: liveWeather ? liveLocationConfirmed : false,
+            } : undefined;
+          })(),
         }),
         signal: controller.signal,
       });
@@ -1169,6 +1257,65 @@ export default function CABIDiagnosisPage() {
                 </div>
               ))}
             </div>
+
+            {/* Optional field weather: manual first, live only after explicit field-location confirmation */}
+            <section className="rounded-2xl border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/20 p-4 space-y-3">
+              <div>
+                <div className="text-[13px] font-bold text-slate-900 dark:text-slate-100">🌦️ মাঠের আবহাওয়া (ঐচ্ছিক)</div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
+                  জানা থাকলে লিখুন। ফাঁকা রাখলে অনুমান করা হবে না। আবহাওয়া সহায়ক তথ্য—এটি একা রোগ নিশ্চিত করে না।
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {([
+                  ["temperatureC", "তাপমাত্রা (°C)", "-10", "60", "0.1"],
+                  ["humidity", "আপেক্ষিক আর্দ্রতা (%)", "0", "100", "1"],
+                  ["rainfall24h", "গত ২৪ ঘণ্টার বৃষ্টি (mm)", "0", "500", "0.1"],
+                  ["leafWetnessHours", "পাতা ভেজা ছিল (ঘণ্টা)", "0", "24", "0.5"],
+                  ["windSpeed", "বাতাসের গতি (km/h)", "0", "200", "0.1"],
+                ] as const).map(([field, label, min, max, step]) => (
+                  <label key={field} className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                    {label}
+                    <input
+                      type="number"
+                      min={min}
+                      max={max}
+                      step={step}
+                      value={manualWeather[field]}
+                      onChange={(event) => updateManualWeather(field, event.target.value)}
+                      placeholder="অজানা হলে ফাঁকা"
+                      className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-[12px] text-slate-900 dark:text-slate-100"
+                    />
+                  </label>
+                ))}
+              </div>
+              <label className="flex items-start gap-2 text-[11px] text-slate-700 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={liveLocationConfirmed}
+                  onChange={(event) => setLiveLocationConfirmed(event.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>আমি নিশ্চিত করছি, এই ডিভাইসটি এখন যে আক্রান্ত ফসলের জমি নির্ণয় করছি, সেখানেই আছে।</span>
+              </label>
+              <button
+                type="button"
+                onClick={fetchFieldWeather}
+                disabled={!liveLocationConfirmed || weatherLoading}
+                className="w-full rounded-xl border border-sky-600 bg-white dark:bg-slate-900 px-3 py-2.5 text-[11px] font-bold text-sky-800 dark:text-sky-300 disabled:opacity-50"
+              >
+                {weatherLoading ? "আবহাওয়া আনা হচ্ছে…" : "📍 নিশ্চিত মাঠের অবস্থান থেকে লাইভ আবহাওয়া আনুন"}
+              </button>
+              {liveWeather && (
+                <p className="text-[10px] text-emerald-700 dark:text-emerald-300">
+                  Open-Meteo থেকে আনা · {new Date(liveWeather.fetchedAt).toLocaleString("bn-BD")} · নির্ণয়ের সময় এই মান ব্যবহার হবে।
+                </p>
+              )}
+              {weatherError && <p role="alert" className="text-[11px] text-rose-700 dark:text-rose-300">{weatherError}</p>}
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                অবস্থানের স্থানাঙ্ক শুধু আবহাওয়া আনতে ব্যবহার হয়; নির্ণয় API-তে পাঠানো হয় না। লাইভ আবহাওয়া না দিলেও নির্ণয় চলবে।
+              </p>
+            </section>
           </div>
         )}
 
