@@ -127,9 +127,10 @@ type NormalizedWeatherContext = {
   rainfall24h?: number;
   leafWetnessHours?: number;
   windSpeed?: number;
-  source: "live" | "manual";
+  source: "live" | "manual" | "mixed";
   provider: "open-meteo" | "manual";
   fetchedAt?: string;
+  manualFields: string[];
 };
 
 function normalizeWeatherContext(input: any): NormalizedWeatherContext | null {
@@ -146,15 +147,20 @@ function normalizeWeatherContext(input: any): NormalizedWeatherContext | null {
     if (Number.isFinite(parsed) && parsed >= min && parsed <= max) values[key] = parsed;
   }
   if (Object.keys(values).length === 0) return null;
-  const validLive = input.source === "live" && input.provider === "open-meteo" &&
+  const allowedFields = Object.keys(bounds);
+  const manualFields = Array.isArray(input.manualFields)
+    ? [...new Set(input.manualFields.filter((field: unknown): field is string => typeof field === "string" && allowedFields.includes(field)))]
+    : [];
+  const validLive = ["live", "mixed"].includes(input.source) && input.provider === "open-meteo" &&
     input.locationConfirmed === true && typeof input.fetchedAt === "string" &&
     !Number.isNaN(Date.parse(input.fetchedAt));
   return {
     ...values,
-    source: validLive ? "live" : "manual",
+    source: validLive ? (manualFields.length ? "mixed" : "live") : "manual",
     provider: validLive ? "open-meteo" : "manual",
     fetchedAt: validLive ? input.fetchedAt : undefined,
-  } as NormalizedWeatherContext;
+    manualFields: validLive ? manualFields : Object.keys(values),
+  };
 }
 
 function extractPlainUserText(messages: any[]): string {
@@ -474,13 +480,13 @@ export async function POST(req: NextRequest) {
     if (weatherContext) {
       const weatherLines = [
         "Field weather observations (supporting context only; not disease confirmation):",
-        `Source: ${weatherContext.source === "live" ? "Open-Meteo live fetch" : "manual field entry"}`,
+        `Source: ${weatherContext.source === "live" ? "Open-Meteo live fetch" : weatherContext.source === "mixed" ? "Open-Meteo with manual overrides" : "manual field entry"}`,
         weatherContext.fetchedAt ? `Fetched at: ${weatherContext.fetchedAt}` : "",
-        weatherContext.temperatureC !== undefined ? `Temperature: ${weatherContext.temperatureC} °C` : "",
-        weatherContext.humidity !== undefined ? `Relative humidity: ${weatherContext.humidity}%` : "",
-        weatherContext.rainfall24h !== undefined ? `Rainfall (previous 24 hours): ${weatherContext.rainfall24h} mm` : "",
-        weatherContext.leafWetnessHours !== undefined ? `Observed leaf wetness: ${weatherContext.leafWetnessHours} hours` : "",
-        weatherContext.windSpeed !== undefined ? `Wind speed: ${weatherContext.windSpeed} km/h` : "",
+        weatherContext.temperatureC !== undefined ? `Temperature: ${weatherContext.temperatureC} °C (${weatherContext.manualFields.includes("temperatureC") ? "manual" : "Open-Meteo"})` : "",
+        weatherContext.humidity !== undefined ? `Relative humidity: ${weatherContext.humidity}% (${weatherContext.manualFields.includes("humidity") ? "manual" : "Open-Meteo"})` : "",
+        weatherContext.rainfall24h !== undefined ? `Rainfall (previous 24 hours): ${weatherContext.rainfall24h} mm (${weatherContext.manualFields.includes("rainfall24h") ? "manual" : "Open-Meteo"})` : "",
+        weatherContext.leafWetnessHours !== undefined ? `Observed leaf wetness: ${weatherContext.leafWetnessHours} hours (${weatherContext.manualFields.includes("leafWetnessHours") ? "manual" : "Open-Meteo"})` : "",
+        weatherContext.windSpeed !== undefined ? `Wind speed: ${weatherContext.windSpeed} km/h (${weatherContext.manualFields.includes("windSpeed") ? "manual" : "Open-Meteo"})` : "",
       ].filter(Boolean).join("\\n");
       messages.push({ role: "user", content: weatherLines });
     }
