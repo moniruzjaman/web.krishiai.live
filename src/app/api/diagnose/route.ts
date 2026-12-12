@@ -121,7 +121,18 @@ function hasOversizedInlineImage(body: any): boolean {
   );
 }
 
-function normalizeWeatherContext(input: any) {
+type NormalizedWeatherContext = {
+  temperatureC?: number;
+  humidity?: number;
+  rainfall24h?: number;
+  leafWetnessHours?: number;
+  windSpeed?: number;
+  source: "live" | "manual";
+  provider: "open-meteo" | "manual";
+  fetchedAt?: string;
+};
+
+function normalizeWeatherContext(input: any): NormalizedWeatherContext | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
   const bounds: Record<string, [number, number]> = {
     temperatureC: [-10, 60], humidity: [0, 100], rainfall24h: [0, 500],
@@ -143,7 +154,7 @@ function normalizeWeatherContext(input: any) {
     source: validLive ? "live" : "manual",
     provider: validLive ? "open-meteo" : "manual",
     fetchedAt: validLive ? input.fetchedAt : undefined,
-  };
+  } as NormalizedWeatherContext;
 }
 
 function extractPlainUserText(messages: any[]): string {
