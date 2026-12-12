@@ -1306,7 +1306,14 @@ export default function CABIDiagnosisPage() {
                 <input
                   type="checkbox"
                   checked={liveLocationConfirmed}
-                  onChange={(event) => setLiveLocationConfirmed(event.target.checked)}
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setLiveLocationConfirmed(checked);
+                    if (!checked && liveWeather) {
+                      setLiveWeather(null);
+                      setManualWeather({ temperatureC: "", humidity: "", rainfall24h: "", leafWetnessHours: "", windSpeed: "" });
+                    }
+                  }}
                   className="mt-0.5"
                 />
                 <span>আমি নিশ্চিত করছি, এই ডিভাইসটি এখন যে আক্রান্ত ফসলের জমি নির্ণয় করছি, সেখানেই আছে।</span>
