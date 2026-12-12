@@ -224,7 +224,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
         await processPosition(pos);
       },
       () => {
-        // Failed — use stored or fallback
+        // Failed — retain only a previously stored location for non-live display
         const stored = getStoredLocation();
         setLocation(stored);
         setLoading(false);
