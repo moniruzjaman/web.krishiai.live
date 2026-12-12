@@ -43,6 +43,8 @@ BIG 5 FILTER: All recommendations must be 1)Economic 2)Effective 3)Safe(NEVER re
 
 RESISTANCE MANAGEMENT: Always include FRAC/IRAC MoA group numbers. Never repeat same group consecutively.
 
+FIELD WEATHER: Treat supplied weather readings as supporting context only. Identify whether they were manually entered or fetched from Open-Meteo and show the fetch time for live readings. Missing values are unknown, never assume them. Weather risk cannot confirm a disease, override visible symptoms, or independently justify pesticide use.
+
 MANDATORY OUTPUT FORMAT (dual language):
 ---BANGLA_SECTION---
 ## ১. CABI বর্জন পদ্ধতি অনুযায়ী বিশ্লেষণ
@@ -117,6 +119,31 @@ function hasOversizedInlineImage(body: any): boolean {
       );
     }),
   );
+}
+
+function normalizeWeatherContext(input: any) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const bounds: Record<string, [number, number]> = {
+    temperatureC: [-10, 60], humidity: [0, 100], rainfall24h: [0, 500],
+    leafWetnessHours: [0, 24], windSpeed: [0, 200],
+  };
+  const values: Record<string, number> = {};
+  for (const [key, [min, max]] of Object.entries(bounds)) {
+    const value = input[key];
+    if (value === undefined || value === null || value === "") continue;
+    const parsed = Number(value);
+    if (Number.isFinite(parsed) && parsed >= min && parsed <= max) values[key] = parsed;
+  }
+  if (Object.keys(values).length === 0) return null;
+  const validLive = input.source === "live" && input.provider === "open-meteo" &&
+    input.locationConfirmed === true && typeof input.fetchedAt === "string" &&
+    !Number.isNaN(Date.parse(input.fetchedAt));
+  return {
+    ...values,
+    source: validLive ? "live" : "manual",
+    provider: validLive ? "open-meteo" : "manual",
+    fetchedAt: validLive ? input.fetchedAt : undefined,
+  };
 }
 
 function extractPlainUserText(messages: any[]): string {
@@ -426,12 +453,26 @@ export async function POST(req: NextRequest) {
       );
     }
     const { messages, crop, district, infectedPart, eliminationAnswers, triangleAnswers } = normalizeToMessages(rawBody);
+    const weatherContext = normalizeWeatherContext(rawBody.weatherContext);
 
     if (!messages.length) {
       return NextResponse.json({ ok: false, error: "Messages are required" }, { status: 400 });
     }
 
     const plainText = extractPlainUserText(messages);
+    if (weatherContext) {
+      const weatherLines = [
+        "Field weather observations (supporting context only; not disease confirmation):",
+        `Source: ${weatherContext.source === "live" ? "Open-Meteo live fetch" : "manual field entry"}`,
+        weatherContext.fetchedAt ? `Fetched at: ${weatherContext.fetchedAt}` : "",
+        weatherContext.temperatureC !== undefined ? `Temperature: ${weatherContext.temperatureC} °C` : "",
+        weatherContext.humidity !== undefined ? `Relative humidity: ${weatherContext.humidity}%` : "",
+        weatherContext.rainfall24h !== undefined ? `Rainfall (daily total): ${weatherContext.rainfall24h} mm` : "",
+        weatherContext.leafWetnessHours !== undefined ? `Observed leaf wetness: ${weatherContext.leafWetnessHours} hours` : "",
+        weatherContext.windSpeed !== undefined ? `Wind speed: ${weatherContext.windSpeed} km/h` : "",
+      ].filter(Boolean).join("\\n");
+      messages.push({ role: "user", content: weatherLines });
+    }
     const imageAttached = messages.some(m =>
       Array.isArray(m.content) && m.content.some((b: any) => b.type === "image")
     );
@@ -458,9 +499,11 @@ export async function POST(req: NextRequest) {
         recentHistory: triangleAnswers?.disease_history === 'yes' ? 'present' : undefined,
       },
       envInfo: {
-        humidity: triangleAnswers?.high_humidity === 'yes' ? 90 : undefined,
-        temp: triangleAnswers?.hot_weather === 'yes' ? 32 : undefined,
-        rainfall: triangleAnswers?.heavy_rain === 'yes' ? 60 : undefined,
+        humidity: weatherContext?.humidity ?? (triangleAnswers?.high_humidity === 'yes' ? 90 : undefined),
+        temp: weatherContext?.temperatureC ?? (triangleAnswers?.hot_weather === 'yes' ? 32 : undefined),
+        rainfall: weatherContext?.rainfall24h ?? (triangleAnswers?.heavy_rain === 'yes' ? 60 : undefined),
+        leafWetnessHours: weatherContext?.leafWetnessHours,
+        windSpeed: weatherContext?.windSpeed,
       },
       crop: crop || undefined,
     });
