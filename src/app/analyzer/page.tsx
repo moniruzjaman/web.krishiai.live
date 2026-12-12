@@ -457,6 +457,7 @@ export default function CABIDiagnosisPage() {
     source: "live";
     provider: "open-meteo";
     fetchedAt: string;
+    manualFields: (keyof typeof manualWeather)[];
   } | null>(null);
   const [liveLocationConfirmed, setLiveLocationConfirmed] = useState(false);
   const [weatherLoading, setWeatherLoading] = useState(false);
@@ -464,7 +465,11 @@ export default function CABIDiagnosisPage() {
 
   const updateManualWeather = (field: keyof typeof manualWeather, value: string) => {
     setManualWeather((previous) => ({ ...previous, [field]: value }));
-    setLiveWeather(null);
+    setLiveWeather((previous) =>
+      previous
+        ? { ...previous, manualFields: [...new Set([...previous.manualFields, field])] }
+        : null,
+    );
     setWeatherError(null);
   };
 
@@ -513,7 +518,7 @@ export default function CABIDiagnosisPage() {
             leafWetnessHours: "",
             windSpeed: Number.isFinite(current.wind_speed_10m) ? String(current.wind_speed_10m) : "",
           });
-          setLiveWeather({ source: "live", provider: "open-meteo", fetchedAt: new Date().toISOString() });
+          setLiveWeather({ source: "live", provider: "open-meteo", fetchedAt: new Date().toISOString(), manualFields: [] });
         } catch (error) {
           setWeatherError(error instanceof Error ? error.message : "আবহাওয়ার তথ্য আনতে সমস্যা হয়েছে।");
         } finally {
@@ -665,9 +670,10 @@ export default function CABIDiagnosisPage() {
             const hasValues = Object.values(values).some((value) => value !== undefined && Number.isFinite(value));
             return hasValues ? {
               ...values,
-              source: liveWeather ? "live" : "manual",
+              source: liveWeather ? (liveWeather.manualFields.length ? "mixed" : "live") : "manual",
               provider: liveWeather?.provider || "manual",
               fetchedAt: liveWeather?.fetchedAt,
+              manualFields: liveWeather?.manualFields || [],
               locationConfirmed: liveWeather ? liveLocationConfirmed : false,
             } : undefined;
           })(),
