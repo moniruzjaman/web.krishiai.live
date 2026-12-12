@@ -1334,7 +1334,10 @@ export default function CABIDiagnosisPage() {
               </button>
               {liveWeather && (
                 <p className="text-[10px] text-emerald-700 dark:text-emerald-300">
-                  Open-Meteo থেকে আনা · {new Date(liveWeather.fetchedAt).toLocaleString("bn-BD")} · নির্ণয়ের সময় এই মান ব্যবহার হবে।
+                  {liveWeather.manualFields.length
+                    ? "Open-Meteo তথ্য; কিছু মান হাতে সংশোধিত"
+                    : "Open-Meteo থেকে আনা"}{" "}
+                  · {new Date(liveWeather.fetchedAt).toLocaleString("bn-BD")} · নির্ণয়ের সময় এই মান ব্যবহার হবে.
                 </p>
               )}
               {weatherError && <p role="alert" className="text-[11px] text-rose-700 dark:text-rose-300">{weatherError}</p>}
