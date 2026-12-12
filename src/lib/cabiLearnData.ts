@@ -211,3 +211,80 @@ export function getLearnModulesByCategory(category: LearnCategory | "all"): Lear
   if (category === "all") return LEARN_MODULES;
   return LEARN_MODULES.filter((m) => m.category === category);
 }
+
+
+// Shared learning resources curated from the CABI Plant Detective repository.
+// Media opens from its source; the interactive games remain hosted in CABI.
+export const LEARN_WORKFLOW_STEPS = [
+  {
+    id: "image",
+    titleBn: "১. ছবি ও প্রাথমিক পর্যবেক্ষণ",
+    titleEn: "Image and first observation",
+    summaryBn: "ছবি ঐচ্ছিক। সম্ভব হলে পুরো গাছ, আক্রান্ত অংশ এবং সুস্থ গাছের তুলনামূলক ছবি নিন।",
+    pointsBn: ["ছবি পরিষ্কার ও আলোযুক্ত রাখুন; একাধিক আক্রান্ত অংশ থাকলে আলাদা ছবি নিন।", "ছবি না থাকলেও পরের ধাপে এগোনো যাবে।"],
+  },
+  {
+    id: "crop",
+    titleBn: "২. ফসল নির্বাচন",
+    titleEn: "Select the crop",
+    summaryBn: "সঠিক ফসল নির্বাচন করুন; জাত ও বৃদ্ধির পর্যায় জানা থাকলে সেটিও বিবেচনা করুন।",
+    pointsBn: ["অন্য ফসলের লক্ষণ দিয়ে তুলনা করবেন না।", "ফসলের নাম নিশ্চিত না হলে নির্ণয়ের আগে যাচাই করুন।"],
+  },
+  {
+    id: "part",
+    titleBn: "৩. আক্রান্ত অংশ",
+    titleEn: "Affected plant part",
+    summaryBn: "পাতা, কাণ্ড, গোড়া, শিকড়, ফুল বা ফল—কোথায় সমস্যা শুরু হয়েছে তা চিহ্নিত করুন।",
+    pointsBn: ["প্রথম আক্রান্ত অংশ এবং পরে ছড়ানো অংশ আলাদা করে দেখুন।", "একই গাছের একাধিক অংশ আক্রান্ত হলে তা নোট করুন।"],
+  },
+  {
+    id: "symptoms",
+    titleBn: "৪. লক্ষণ ও বর্জন প্রশ্ন",
+    titleEn: "Symptoms and exclusion",
+    summaryBn: "দাগের ধরন, রং, সীমানা, পোকা/ওউজ/গুঁড়া এবং মাঠে ছড়ানোর ধরন নির্বাচন করুন।",
+    pointsBn: ["সুস্থ ও আক্রান্ত গাছ পাশাপাশি তুলনা করুন।", "পুষ্টি, পানি, রাসায়নিক বা আবহাওয়াজনিত কারণও বিবেচনা করুন।", "যা জানেন না, অনুমান করে হ্যাঁ/না দেবেন না।"],
+  },
+  {
+    id: "triangle",
+    titleBn: "৫. রোগ ত্রিভুজ ও পরিবেশ",
+    titleEn: "Disease triangle and environment",
+    summaryBn: "পোষক, রোগজীবাণু ও পরিবেশের তথ্য মিলিয়ে দেখুন; আবহাওয়া ঐচ্ছিক সহায়ক তথ্য।",
+    pointsBn: ["তাপমাত্রা, আর্দ্রতা, বৃষ্টি ও পাতাভেজা সময় হাতে লিখতে পারেন।", "লাইভ আবহাওয়া কেবল তখনই নিন, যখন ডিভাইসটি আক্রান্ত জমিতে আছে বলে নিশ্চিত করেন।", "আবহাওয়ার ঝুঁকি রোগ নিশ্চিত করে না; লক্ষণ ও মাঠ যাচাই প্রধান।"],
+  },
+];
+
+export const CABI_MEDIA_RESOURCES = {
+  videos: [
+    { category: "পরিচিতি", title: "একজন উদ্ভিদ গোয়েন্দা হয়ে উঠুন", desc: "অ্যাপ ও মাঠ-নির্ণয় পদ্ধতির পরিচিতি", id: "1GnzOWByC2cxpPfoetJGMMoXTA-N4Qk4y" },
+    { category: "পরিচিতি", title: "অ্যাপ ডাউনলোড ও ব্যবহার গাইড", desc: "প্রথমবার ব্যবহারকারীর নির্দেশিকা", id: "1kSbwu6O3XicBgY-ZQ3sUOQbJq54U2Vel" },
+    { category: "রোগ নির্ণয়", title: "উদ্ভিদ রোগ নির্ণয়", desc: "CABI ৫-ধাপ প্রোটোকল", id: "1I5TTG0g7rZLrRT0f0b53gbB_pEXWaqfv" },
+    { category: "রোগ নির্ণয়", title: "Bacteria Diagnosis", desc: "ব্যাকটেরিয়াজনিত রোগ শনাক্তকরণ", id: "1oDpDeaHJqDUwfgMiGIkSTkoUvrG3tOxW" },
+    { category: "রোগ নির্ণয়", title: "পুষ্টি ঘাটতি চিহ্নিতকরণ", desc: "পুষ্টি ঘাটতি ও রোগের পার্থক্য", id: "1p-22XcoIZmF41w5Ero2oLV_-Q9ninUgj" },
+    { category: "ব্যবস্থাপনা", title: "উদ্ভিদ স্বাস্থ্যের জাদুকরী পিরামিড", desc: "IPM পিরামিড ও প্রতিরোধ", id: "1UYQnz5NE1vk3dn0ZmN2-AkivQk0fUMTS" },
+    { category: "ব্যবস্থাপনা", title: "স্মার্ট কৃষকের সিদ্ধান্ত পদ্ধতি", desc: "তথ্যভিত্তিক সিদ্ধান্ত", id: "1g4oUitcpdzQifZTIUbwjq2jlUPksOYw9" },
+    { category: "ব্যবস্থাপনা", title: "এক নিরাপদ ফসলের নিয়মাবলী", desc: "নিরাপদ ফসল উৎপাদন", id: "1-E6u_rnaCNDWbKap4etH3OkRuCcsN9Hu" },
+    { category: "পোকামাকড়", title: "বাদামী গাছফড়িংয়ের রণকৌশল", desc: "BPH শনাক্তকরণ ও IPM", id: "1k8A7PSsVHiuPUY5i22wnlktyJESxMpBs" },
+  ],
+  slides: [
+    { title: "রোগ নির্ণয়ের মৌলিক ধাপ", id: "1TFMKiKOiQMneoZEn3PYN59JVXJspcz2X" },
+    { title: "লক্ষণ ও বর্জন বিশ্লেষণ", id: "1ivvMxoVUCM1k9rl8bXpiZ7rLYg8RdMup" },
+    { title: "রোগ ত্রিভুজ ও পরিবেশ", id: "1yKnsuo2_6Gdv8Zkm53WnmngQiqZUKGv0" },
+    { title: "সমন্বিত বালাই দমন (IPM)", id: "1Kit5SuPbmNIGail6HSQscRJSVoxPiF3u" },
+  ],
+  readings: [
+    { title: "CABI Plantwise ফিল্ড গাইড", id: "1yw4JPZXY06FyEQ4b8O_TxPGLes9Kn_-v" },
+    { title: "সমন্বিত বালাই ব্যবস্থাপনা (IPM) ম্যানুয়াল", id: "1MOGzZhfxYCmC0vOpygpYL-zKttCVanSa" },
+  ],
+  audio: [
+    { title: "মাঠে রোগ চেনার সহজ উপায়", id: "1JDrGis-p0aOs1ROrgkSIrqr9m82xdj0A" },
+    { title: "বাদামী গাছফড়িং ও ব্লাস্ট নিয়ন্ত্রণ", id: "1teuRIiuPmKYQmpFmRTzuX105JHrgOfvH" },
+  ],
+};
+
+export const CABI_PRACTICE_GAMES = [
+  { id: "symptom-spotter", title: "লক্ষণ লক্ষ্য", en: "Symptom Spotter", desc: "দাগ, রং ও ক্ষতির চিহ্ন দেখে লক্ষণ শনাক্ত করুন", duration: "৫–১০ মিনিট" },
+  { id: "cause-detective", title: "কারণ খুঁজো", en: "Cause Detective", desc: "CABI বর্জন পদ্ধতিতে সম্ভাব্য কারণ তুলনা করুন", duration: "১০–১৫ মিনিট" },
+  { id: "disease-triangle", title: "রোগ ত্রিভুজ", en: "Disease Triangle", desc: "পোষক, জীবাণু ও পরিবেশের সম্পর্ক বুঝুন", duration: "১০ মিনিট" },
+  { id: "field-scout", title: "মাঠ অনুসন্ধান", en: "Field Scout", desc: "মাঠ পর্যবেক্ষণ ও নমুনা নেওয়ার অনুশীলন", duration: "১০–১৫ মিনিট" },
+  { id: "ipm-commander", title: "IPM সিদ্ধান্ত", en: "IPM Commander", desc: "নিরাপদ ও অর্থনৈতিক ব্যবস্থাপনা বেছে নিন", duration: "১০–১৫ মিনিট" },
+];
