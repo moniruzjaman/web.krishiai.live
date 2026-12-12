@@ -148,8 +148,13 @@ function normalizeWeatherContext(input: any): NormalizedWeatherContext | null {
   }
   if (Object.keys(values).length === 0) return null;
   const allowedFields = Object.keys(bounds);
-  const manualFields = Array.isArray(input.manualFields)
-    ? [...new Set(input.manualFields.filter((field: unknown): field is string => typeof field === "string" && allowedFields.includes(field)))]
+  const manualFields: string[] = Array.isArray(input.manualFields)
+    ? input.manualFields
+        .filter(
+          (field: unknown): field is string =>
+            typeof field === "string" && allowedFields.includes(field),
+        )
+        .filter((field: string, index: number, list: string[]) => list.indexOf(field) === index)
     : [];
   const validLive = ["live", "mixed"].includes(input.source) && input.provider === "open-meteo" &&
     input.locationConfirmed === true && typeof input.fetchedAt === "string" &&
