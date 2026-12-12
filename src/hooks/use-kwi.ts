@@ -45,14 +45,6 @@ const SOWING_STORAGE_KEY = "krishi_kwi_sowing";
 const WEATHER_CACHE_KEY = "krishi_kwi_weather_cache";
 const REFRESH_MS = 15 * 60 * 1000; // 15 minutes
 
-const DHAKA_FALLBACK: GeoLocation = {
-  latitude: 23.8103,
-  longitude: 90.4125,
-  name: "ঢাকা",
-  district: "ঢাকা",
-  country: "বাংলাদেশ",
-};
-
 function defaultSowingDate(): string {
   const d = new Date();
   d.setDate(d.getDate() - 30); // sowed 30 days ago
@@ -60,14 +52,14 @@ function defaultSowingDate(): string {
 }
 
 // ── Location hook (bridges LocationContext → KWI GeoLocation) ───────────────
-export function useKwiGeoLocation(): GeoLocation {
+export function useKwiGeoLocation(): GeoLocation | null {
   const { location } = useLocation();
   return useMemo(() => {
-    if (!location) return DHAKA_FALLBACK;
+    if (!location) return null;
     return {
       latitude: location.lat,
       longitude: location.lon,
-      name: location.city || location.district || "ঢাকা",
+      name: location.city || location.district || "অজানা অবস্থান",
       district: location.district || "",
       country: "বাংলাদেশ",
     };
@@ -102,8 +94,8 @@ export interface KwiLocationStatus {
   name: string;
   district: string;
   /** Coordinates currently driving the intelligence. */
-  lat: number;
-  lon: number;
+  lat: number | null;
+  lon: number | null;
 }
 
 export function useKwiLocationStatus(): KwiLocationStatus {
@@ -114,10 +106,10 @@ export function useKwiLocationStatus(): KwiLocationStatus {
       isLive: !!location && permission === "granted",
       accuracy: location?.accuracy ?? 0,
       watching: permission === "granted" && !loading,
-      name: geo.name,
-      district: geo.district ?? "",
-      lat: geo.latitude,
-      lon: geo.longitude,
+      name: geo?.name ?? "অবস্থান নির্ধারিত নয়",
+      district: geo?.district ?? "",
+      lat: geo?.latitude ?? null,
+      lon: geo?.longitude ?? null,
     }),
     [location, permission, loading, geo],
   );
@@ -202,6 +194,12 @@ export function useKwiWeather() {
   const fetchWeather = useCallback(
     async (silent = false) => {
       if (!silent) setIsLoading(true);
+      if (!geo) {
+        setWeather(null);
+        setError(new Error("লোকেশন পাওয়া যায়নি — স্থানীয় আবহাওয়া ও ঝুঁকি দেখাতে লোকেশন চালু করুন।"));
+        setIsLoading(false);
+        return;
+      }
       try {
         const adapter = createWeatherAdapter("open-meteo");
         const data = await adapter.fetchWeather(geo);
