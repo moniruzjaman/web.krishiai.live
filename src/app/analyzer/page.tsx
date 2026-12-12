@@ -731,6 +731,9 @@ export default function CABIDiagnosisPage() {
     description,
     eliminationAnswers,
     triangleAnswers,
+    manualWeather,
+    liveWeather,
+    liveLocationConfirmed,
     canSubmit,
   ]);
 
