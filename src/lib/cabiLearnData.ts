@@ -282,9 +282,39 @@ export const CABI_MEDIA_RESOURCES = {
 };
 
 export const CABI_PRACTICE_GAMES = [
-  { id: "symptom-spotter", title: "লক্ষণ লক্ষ্য", en: "Symptom Spotter", desc: "দাগ, রং ও ক্ষতির চিহ্ন দেখে লক্ষণ শনাক্ত করুন", duration: "৫–১০ মিনিট" },
-  { id: "cause-detective", title: "কারণ খুঁজো", en: "Cause Detective", desc: "CABI বর্জন পদ্ধতিতে সম্ভাব্য কারণ তুলনা করুন", duration: "১০–১৫ মিনিট" },
-  { id: "disease-triangle", title: "রোগ ত্রিভুজ", en: "Disease Triangle", desc: "পোষক, জীবাণু ও পরিবেশের সম্পর্ক বুঝুন", duration: "১০ মিনিট" },
-  { id: "field-scout", title: "মাঠ অনুসন্ধান", en: "Field Scout", desc: "মাঠ পর্যবেক্ষণ ও নমুনা নেওয়ার অনুশীলন", duration: "১০–১৫ মিনিট" },
-  { id: "ipm-commander", title: "IPM সিদ্ধান্ত", en: "IPM Commander", desc: "নিরাপদ ও অর্থনৈতিক ব্যবস্থাপনা বেছে নিন", duration: "১০–১৫ মিনিট" },
+  {
+    id: "symptom-spotter",
+    title: "লক্ষণ লক্ষ্য",
+    en: "Symptom Spotter",
+    desc: "ফসলের পাতা, কান্ড ও রঙের অস্বাভাবিক দাগ থেকে লক্ষণ চিহ্নিত করুন",
+    duration: "৫-১০ মিনিট",
+  },
+  {
+    id: "cause-detective",
+    title: "কারণ খুঁজো",
+    en: "Cause Detective",
+    desc: "CABI বর্জন পদ্ধতি প্রয়োগ করে ক্লু ও যুক্তি দিয়ে সঠিক কারণ খুঁজুন",
+    duration: "১০-১৫ মিনিট",
+  },
+  {
+    id: "disease-triangle",
+    title: "রোগ ত্রিভুজ",
+    en: "Disease Triangle",
+    desc: "পোষক, রোগজীবাণু ও অনুকূল পরিবেশ — এই তিনটি উপাদান মেলান",
+    duration: "১০-১৫ মিনিট",
+  },
+  {
+    id: "field-scout",
+    title: "মাঠ পরীক্ষক",
+    en: "Field Scout",
+    desc: "W-pattern স্যাম্পলিং করে পোকা গণনা ও ETL সীমা অতিক্রম যাচাই",
+    duration: "১০-১৫ মিনিট",
+  },
+  {
+    id: "ipm-commander",
+    title: "IPM কমান্ডার",
+    en: "IPM Commander",
+    desc: "IPM পিরামিড অনুসরণ করে সবচেয়ে পরিবেশবান্ধব ও লাভজনক সিদ্ধান্ত নিন",
+    duration: "১০-১৫ মিনিট",
+  },
 ];
