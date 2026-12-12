@@ -467,7 +467,7 @@ export async function POST(req: NextRequest) {
         weatherContext.fetchedAt ? `Fetched at: ${weatherContext.fetchedAt}` : "",
         weatherContext.temperatureC !== undefined ? `Temperature: ${weatherContext.temperatureC} °C` : "",
         weatherContext.humidity !== undefined ? `Relative humidity: ${weatherContext.humidity}%` : "",
-        weatherContext.rainfall24h !== undefined ? `Rainfall (daily total): ${weatherContext.rainfall24h} mm` : "",
+        weatherContext.rainfall24h !== undefined ? `Rainfall (previous 24 hours): ${weatherContext.rainfall24h} mm` : "",
         weatherContext.leafWetnessHours !== undefined ? `Observed leaf wetness: ${weatherContext.leafWetnessHours} hours` : "",
         weatherContext.windSpeed !== undefined ? `Wind speed: ${weatherContext.windSpeed} km/h` : "",
       ].filter(Boolean).join("\\n");
