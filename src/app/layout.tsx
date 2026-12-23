@@ -45,7 +45,7 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
     title: "KrishiAI",
   },
-  metadataBase: new URL("https://web.krishiai.live"),
+  metadataBase: new URL("https://webkrishiailive.vercel.app"),
   openGraph: {
     title: "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
     description: "চাষাবাদের জন্য স্মার্ট ও নির্ভরযোগ্য",
