@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LEARN_CATEGORIES, LEARN_MODULES, type LearnCategory } from "@/lib/cabiLearnData";
+import { CABI_MEDIA_RESOURCES, CABI_PRACTICE_GAMES, LEARN_CATEGORIES, LEARN_MODULES, LEARN_WORKFLOW_STEPS, type LearnCategory } from "@/lib/cabiLearnData";
 
 // ── Quiz Questions ────────────────────────────────────────────────────────────
 const QUIZ_QUESTIONS = [
@@ -231,6 +231,7 @@ export default function LearnPage() {
   const [currentMonth] = useState(() => new Date().getMonth() + 1);
   const [learnCategory, setLearnCategory] = useState<LearnCategory | "all">("all");
   const [openModuleId, setOpenModuleId] = useState<string | null>(null);
+  const [openWorkflowStep, setOpenWorkflowStep] = useState<string | null>("image");
   const visibleModules = learnCategory === "all"
     ? LEARN_MODULES
     : LEARN_MODULES.filter((m) => m.category === learnCategory);
@@ -353,6 +354,92 @@ export default function LearnPage() {
             })}
           </div>
         </div>
+
+        {/* ═══ PRECISE CABI FIELD DIAGNOSIS WORKFLOW ═════════════════════════ */} 
+        <section className="mb-8">
+          <div className="flex items-center gap-2 mb-2">
+            <div className="w-1 h-5 rounded-full bg-sky-600" />
+            <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">CABI মাঠ-নির্ণয়: ৫টি ধাপ</h2>
+          </div>
+          <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-3 ml-3">
+            ওয়েব নির্ণয় ফর্মের ধাপগুলো শেখার জন্য সাজানো। ছবি ও আবহাওয়া ঐচ্ছিক; ফসল নির্বাচন ও লক্ষণ প্রধান।
+          </p>
+          <div className="space-y-2">
+            {LEARN_WORKFLOW_STEPS.map((step) => {
+              const open = openWorkflowStep === step.id;
+              return (
+                <article key={step.id} className="overflow-hidden rounded-xl border border-sky-100 dark:border-sky-900 bg-white dark:bg-gray-800">
+                  <button type="button" onClick={() => setOpenWorkflowStep(open ? null : step.id)} className="w-full px-4 py-3 text-left">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[13px] font-bold text-gray-900 dark:text-gray-100">{step.titleBn}</span>
+                      <span className="text-xs text-sky-700 dark:text-sky-300">{open ? "−" : "+"}</span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-gray-600 dark:text-gray-300">{step.summaryBn}</p>
+                  </button>
+                  {open && <ul className="px-4 pb-3 space-y-1.5">
+                    {step.pointsBn.map((point, index) => <li key={index} className="flex gap-2 text-[11px] leading-relaxed text-gray-700 dark:text-gray-300"><span className="font-bold text-sky-600">{index + 1}.</span><span>{point}</span></li>)}
+                  </ul>}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ═══ CABI AUDIO-VISUAL LIBRARY ═════════════════════════════════════ */}
+        <section className="mb-8">
+          <div className="flex items-center gap-2 mb-2">
+            <div className="w-1 h-5 rounded-full bg-amber-500" />
+            <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">ভিডিও, স্লাইড, ম্যানুয়াল ও অডিও</h2>
+          </div>
+          <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-3 ml-3">CABI Plant Detective-এর বিদ্যমান শিক্ষাসামগ্রী; মূল ফাইল Google Drive-এ খোলে।</p>
+          <div className="space-y-3">
+            <div>
+              <h3 className="mb-2 text-[12px] font-bold text-gray-800 dark:text-gray-200">🎬 ভিডিও গাইড</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {CABI_MEDIA_RESOURCES.videos.map((item) => (
+                  <a key={item.id} href={`https://drive.google.com/file/d/${item.id}/preview`} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-gray-200 dark:border-gray-700 p-3 hover:border-amber-400">
+                    <div className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">{item.category}</div>
+                    <div className="mt-1 text-[12px] font-bold text-gray-900 dark:text-gray-100">{item.title}</div>
+                    <div className="mt-1 text-[10px] text-gray-500 dark:text-gray-400">{item.desc}</div>
+                  </a>
+                ))}
+              </div>
+            </div>
+            <div>
+              <h3 className="mb-2 text-[12px] font-bold text-gray-800 dark:text-gray-200">📊 স্লাইড ও পাঠ্যসামগ্রী</h3>
+              <div className="grid grid-cols-2 gap-2">
+                {[...CABI_MEDIA_RESOURCES.slides, ...CABI_MEDIA_RESOURCES.readings].map((item) => (
+                  <a key={item.id} href={`https://drive.google.com/file/d/${item.id}/preview`} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-gray-200 dark:border-gray-700 p-3 text-[11px] font-semibold text-gray-800 dark:text-gray-200">{item.title} ↗</a>
+                ))}
+              </div>
+            </div>
+            <div>
+              <h3 className="mb-2 text-[12px] font-bold text-gray-800 dark:text-gray-200">🎧 অডিও পাঠ</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {CABI_MEDIA_RESOURCES.audio.map((item) => (
+                  <a key={item.id} href={`https://drive.google.com/file/d/${item.id}/preview`} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-gray-200 dark:border-gray-700 p-3 text-[11px] font-semibold text-gray-800 dark:text-gray-200">{item.title} ↗</a>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ═══ CABI PRACTICE GAMES ═══════════════════════════════════════════ */}
+        <section className="mb-8">
+          <div className="flex items-center gap-2 mb-2">
+            <div className="w-1 h-5 rounded-full bg-violet-600" />
+            <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">🎮 হাতে-কলমে অনুশীলন</h2>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {CABI_PRACTICE_GAMES.map((game) => (
+              <a key={game.id} href="https://cabi.krishiai.live/?tab=learn&pillar=practice" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-violet-100 dark:border-violet-900 bg-violet-50/50 dark:bg-violet-950/20 p-3">
+                <div className="text-[12px] font-bold text-gray-900 dark:text-gray-100">{game.title} <span className="font-normal text-gray-500">({game.en})</span></div>
+                <p className="mt-1 text-[10px] text-gray-600 dark:text-gray-300">{game.desc}</p>
+                <div className="mt-2 text-[10px] font-semibold text-violet-700 dark:text-violet-300">{game.duration} · CABI-তে অনুশীলন করুন ↗</div>
+              </a>
+            ))}
+          </div>
+        </section>
 
         {/* ═══ SEASONAL TIPS ══════════════════════════════════════════════════ */}
         <div className="mb-8">
