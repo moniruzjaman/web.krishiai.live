@@ -20,6 +20,13 @@ export const ALLOWED_ORIGINS = [
   "https://cabi.krishiai.live",
   "https://game.krishiai.live",
   "https://api.krishiai.live",
+  // Exact public Vercel fallback origins for the KrishiAI ecosystem.
+  "https://webkrishiailive.vercel.app",
+  "https://plantation-tracker.vercel.app",
+  "https://agrichem-guide.vercel.app",
+  "https://diagnosis-game-krishi-ai-team.vercel.app",
+  "https://cabi-diagnosis.vercel.app",
+  "https://cabi-diagnosis-v11-krishi-ai-team.vercel.app",
 ] as const;
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE" | "PATCH" | "OPTIONS";
