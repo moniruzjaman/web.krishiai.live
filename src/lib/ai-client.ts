@@ -14,9 +14,11 @@ import {
   AI_REQUEST_TIMEOUT_MS,
   GROQ_MODEL,
   OPENROUTER_CHAT_MODEL,
+  freeBudgetFor,
   timeoutSignal,
 } from './ai-models'
 import { generateGeminiContent } from './ai/gemini'
+import { claimBudget, noteBudgetOutcome } from './ai/provider-budget'
 
 export interface AIMessage {
   role: 'system' | 'user' | 'assistant'
@@ -266,6 +268,13 @@ const PROVIDER_IMPLS: Record<ProviderKey, (m: AIMessage[], o: AICallOptions) => 
   gateway: callKrishiGateway,
 }
 
+/** Env var that enables each provider (checked before spending its budget). */
+const PROVIDER_KEY_ENV: Record<Exclude<ProviderKey, 'gateway'>, string> = {
+  gemini: 'GEMINI_API_KEY',
+  openrouter: 'OPENROUTER_API_KEY',
+  groq: 'GROQ_API_KEY',
+}
+
 /** Default waterfall: Gemini → OpenRouter → Groq → KrishiGateway (chat only). */
 function defaultChain(feature: string): ProviderKey[] {
   return feature === 'chat'
@@ -305,7 +314,26 @@ export async function callAI(
   const chain = requested && requested.length > 0 ? requested : defaultChain(options.feature)
 
   for (const key of chain) {
+    // The same free project quotas back both chat and crop-disease diagnosis,
+    // so chat has to claim from the shared ledger too — otherwise a chatty day
+    // silently spends the analyzer's last requests (see ai/provider-budget.ts).
+    const budgetKey = key === 'gateway' ? null : key
+    if (budgetKey && !process.env[PROVIDER_KEY_ENV[budgetKey]]) {
+      // No key configured: nothing to spend, nothing to try.
+      continue
+    }
+    if (budgetKey) {
+      const decision = claimBudget(budgetKey, freeBudgetFor(budgetKey))
+      if (!decision.allowed) {
+        console.warn('[ai] Skipping', key, '— free budget', decision.reason)
+        continue
+      }
+    }
+
     const result = await PROVIDER_IMPLS[key](messages, options)
+    if (budgetKey) {
+      noteBudgetOutcome(budgetKey, { status: result ? 'ok' : 'error' })
+    }
     if (result) {
       // Log successful usage — best effort, errors are reported by logUsage itself.
       try {

@@ -1,18 +1,36 @@
 /**
  * Hybrid-analysis consensus engine
  *
- * Parallel vision/text inference: Gemini + OpenRouter Qwen-VL.
- * Agreement >= 80% merges results; otherwise Groq is the tiebreaker.
+ * Runs the free-tier vision ladder (src/lib/ai/vision.ts) best → good:
+ *   1. Ask the strongest rung that still has free quota.
+ *   2. If that answer is confident (structured JSON + confidence_pct), stop there
+ *      and spend exactly one request.
+ *   3. Otherwise ask a second rung *from a different provider family* and score
+ *      agreement (>= 80% merges); a disagreement is settled by a cheap text
+ *      tiebreaker.
+ *
+ * This replaces the old always-parallel Gemini + Qwen-VL pair, which cost two
+ * requests per diagnosis even when the first answer was already confident — with
+ * free tiers capped around 20–50 requests/day that halved daily capacity.
+ *
  * Used by diagnose / soil_analysis / crop_database when offline confidence is low.
  */
 
+import { FREE_BUDGETS, GROQ_MODEL, timeoutSignal } from "./ai-models";
 import {
-  GROQ_MODEL,
-  OPENROUTER_TEXT_MODEL,
-  OPENROUTER_VISION_MODEL,
-  timeoutSignal,
-} from "./ai-models";
-import { generateGeminiContent, type GeminiPart } from "./ai/gemini";
+  claimBudget,
+  noteBudgetOutcome,
+  parseRetryAfterMs,
+} from "./ai/provider-budget";
+import {
+  createVisionSession,
+  getVisionLadder,
+  hasInlineImage,
+  type VisionAttempt,
+  type VisionProvider,
+  type VisionSuccess,
+  type VisionTier,
+} from "./ai/vision";
 
 export interface HybridMessage {
   role: string;
@@ -23,13 +41,15 @@ export interface HybridAnalysisInput {
   messages: HybridMessage[];
   imageAttached: boolean;
   systemPrompt: string;
-  /** Budget for the two parallel primary providers (Gemini + OpenRouter). */
+  /** Per-provider budget for each ladder rung (first opinion). */
   timeoutMs?: number;
   /**
-   * Budget for the Groq tiebreaker. Callers must keep
-   * `timeoutMs + tiebreakTimeoutMs` inside the route's own maxDuration —
-   * the old code could spend 6s + 5s inside a 10s function.
+   * Budget for the second opinion when the first answer is not confident.
+   * Defaults to `timeoutMs`, so callers budget `timeoutMs + secondOpinionTimeoutMs
+   * + tiebreakTimeoutMs` inside the route's maxDuration.
    */
+  secondOpinionTimeoutMs?: number;
+  /** Budget for the Groq tiebreaker (text only, no image). */
   tiebreakTimeoutMs?: number;
 }
 
@@ -40,6 +60,12 @@ export interface HybridAnalysisResult {
   agreement: number;
   consensus: boolean;
   sources: string[];
+  /** Ladder rungs that answered, in order (ids from ai/vision.ts). */
+  tiers: string[];
+  /** True when the second opinion came from a different provider family. */
+  independent: boolean;
+  /** Diagnostic trail: skips and failures, safe to log (no prompts, no keys). */
+  trail: string[];
 }
 
 interface ProviderResult {
@@ -52,6 +78,8 @@ interface ProviderResult {
 const DEFAULT_TIMEOUT_MS = 6_000;
 const DEFAULT_TIEBREAK_TIMEOUT_MS = 2_500;
 const AGREEMENT_THRESHOLD = 0.8;
+/** A single rung answering this confidently does not need a second opinion. */
+const CONFIDENT_ENOUGH_PCT = 70;
 
 export function extractStructuredJson(text: string): Record<string, unknown> | null {
   try {
@@ -146,112 +174,6 @@ function mergeStructured(
   };
 }
 
-function toGeminiParts(messages: HybridMessage[], withVision: boolean): unknown[] {
-  const last = messages[messages.length - 1];
-  const content = Array.isArray(last?.content)
-    ? last.content
-    : [{ type: "text", text: typeof last?.content === "string" ? last.content : "" }];
-  const parts: unknown[] = [];
-  for (const block of content as Array<Record<string, unknown>>) {
-    const source = block.source as { type?: string; media_type?: string; data?: string } | undefined;
-    if (block.type === "image" && source?.type === "base64" && withVision) {
-      parts.push({ inlineData: { mimeType: source.media_type || "image/jpeg", data: source.data } });
-    } else if (block.type === "text") {
-      parts.push({ text: block.text });
-    }
-  }
-  return parts;
-}
-
-function toOpenAIMessages(messages: HybridMessage[], systemPrompt: string, withVision: boolean) {
-  const mapped = messages.map((m) => {
-    if (typeof m.content === "string") return { role: m.role, content: m.content };
-    if (Array.isArray(m.content)) {
-      return {
-        role: m.role,
-        content: (m.content as Array<Record<string, unknown>>)
-          .map((b) => {
-            if (b.type === "text") return { type: "text", text: b.text };
-            const source = b.source as { type?: string; media_type?: string; data?: string } | undefined;
-            if (b.type === "image" && source?.type === "base64" && withVision) {
-              return {
-                type: "image_url",
-                image_url: { url: `data:${source.media_type || "image/jpeg"};base64,${source.data}` },
-              };
-            }
-            return null;
-          })
-          .filter(Boolean),
-      };
-    }
-    return { role: m.role, content: "" };
-  });
-  return [{ role: "system", content: systemPrompt }, ...mapped];
-}
-
-async function callGemini(
-  messages: HybridMessage[],
-  systemPrompt: string,
-  withVision: boolean,
-  timeoutMs: number,
-): Promise<ProviderResult | null> {
-  const parts = toGeminiParts(messages, withVision);
-
-  const outcome = await generateGeminiContent({
-    contents: [{ role: "user", parts: parts as GeminiPart[] }],
-    systemInstruction: systemPrompt,
-    temperature: 0.3,
-    maxTokens: 2500,
-    timeoutMs,
-  });
-
-  if (!outcome.ok) {
-    // Reported as a provider failure so the consensus engine can fall back.
-    if (outcome.reason === "no_key") return null;
-    throw new Error(outcome.message || `Gemini ${outcome.reason}${outcome.status ? ` ${outcome.status}` : ""}`);
-  }
-
-  return {
-    text: outcome.text,
-    provider: withVision ? "Gemini 3.5 Flash (vision)" : "Gemini 3.5 Flash",
-    structured: extractStructuredJson(outcome.text),
-  };
-}
-
-async function callOpenRouter(
-  messages: HybridMessage[],
-  systemPrompt: string,
-  withVision: boolean,
-  timeoutMs: number,
-): Promise<ProviderResult | null> {
-  const apiKey = process.env.OPENROUTER_API_KEY;
-  if (!apiKey) return null;
-
-  const modelId = withVision ? OPENROUTER_VISION_MODEL : OPENROUTER_TEXT_MODEL;
-  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-      "HTTP-Referer": "https://krishiai.live",
-      "X-Title": "KrishiAI Hybrid Analysis",
-    },
-    signal: timeoutSignal(timeoutMs),
-    body: JSON.stringify({
-      model: modelId,
-      max_tokens: 2500,
-      temperature: 0.3,
-      messages: toOpenAIMessages(messages, systemPrompt, withVision),
-    }),
-  });
-  const data = await res.json();
-  if (!res.ok || data.error) throw new Error(data?.error?.message || `OpenRouter HTTP ${res.status}`);
-  const text = data?.choices?.[0]?.message?.content || "";
-  if (!text) return null;
-  const resolved = (data?.model || modelId).split("/").pop()?.replace(":free", "") || modelId;
-  return { text, provider: `OpenRouter / ${resolved}`, structured: extractStructuredJson(text) };
-}
-
 async function callGroqTiebreaker(
   systemPrompt: string,
   gemini: ProviderResult,
@@ -261,117 +183,209 @@ async function callGroqTiebreaker(
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) return null;
 
+  // The tiebreaker is a real provider call: it draws on the same free Groq
+  // budget as the ladder, so it must be claimed like any other rung.
+  const decision = claimBudget("groq", FREE_BUDGETS.groq);
+  if (!decision.allowed) return null;
+
   const payload = {
     gemini: gemini.structured || { raw: gemini.text.slice(0, 1200) },
     openrouter: openrouter.structured || { raw: openrouter.text.slice(0, 1200) },
   };
 
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    signal: timeoutSignal(timeoutMs),
-    body: JSON.stringify({
-      model: GROQ_MODEL,
-      temperature: 0.2,
-      max_tokens: 1800,
-      messages: [
-        { role: "system", content: systemPrompt },
-        {
-          role: "user",
-          content:
-            "Two models disagreed on a crop diagnosis. Pick the more plausible result for Bangladesh field conditions, then output the mandatory dual-language CABI format including JSON_SUMMARY.\n\n" +
-            JSON.stringify(payload),
-        },
-      ],
-    }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data?.error?.message || `Groq HTTP ${res.status}`);
+  let res: Response;
+  try {
+    res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      signal: timeoutSignal(timeoutMs),
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        temperature: 0.2,
+        max_tokens: 1800,
+        messages: [
+          { role: "system", content: systemPrompt },
+          {
+            role: "user",
+            content:
+              "Two models disagreed on a crop diagnosis. Pick the more plausible result for Bangladesh field conditions, then output the mandatory dual-language CABI format including JSON_SUMMARY.\n\n" +
+              JSON.stringify(payload),
+          },
+        ],
+      }),
+    });
+  } catch (error) {
+    noteBudgetOutcome("groq", { status: "error" });
+    throw error;
+  }
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = data?.error?.message;
+    const daily = /per day|daily/i.test(message ?? "");
+    noteBudgetOutcome("groq", {
+      status: daily ? "quota_exhausted" : res.status === 429 ? "rate_limited" : "error",
+      retryAfterMs: parseRetryAfterMs(res.headers.get("retry-after")),
+    });
+    throw new Error(message || `Groq HTTP ${res.status}`);
+  }
+
+  noteBudgetOutcome("groq", { status: "ok" });
   const text = data?.choices?.[0]?.message?.content || "";
   if (!text) return null;
   return { text, provider: "Groq tiebreaker", structured: extractStructuredJson(text) };
 }
 
-function settledResult(result: PromiseSettledResult<ProviderResult | null>): ProviderResult | null {
-  if (result.status !== "fulfilled") return null;
-  return result.value;
+function toProviderResult(result: VisionSuccess): ProviderResult {
+  return {
+    text: result.text,
+    provider: result.provider,
+    structured: extractStructuredJson(result.text),
+  };
 }
 
-export async function runHybridAnalysis(input: HybridAnalysisInput): Promise<HybridAnalysisResult | null> {
+function isConfident(structured: Record<string, unknown> | null): boolean {
+  if (!structured) return false;
+  const name = structured.disease_name || structured.disease_name_bn;
+  const pct = Number(structured.confidence_pct);
+  return !!name && Number.isFinite(pct) && pct >= CONFIDENT_ENOUGH_PCT;
+}
+
+/**
+ * Second opinions are most valuable from a *different* provider family: two
+ * Gemini tiers agree with each other even when both are wrong. So the follow-up
+ * ladder skips the family that already answered.
+ */
+function ladderWithout(family: VisionProvider): VisionTier[] {
+  const full = getVisionLadder();
+  const filtered = full.filter((tier) => tier.provider !== family);
+  return filtered.length > 0 ? filtered : full;
+}
+
+export async function runHybridAnalysis(
+  input: HybridAnalysisInput,
+  /**
+   * Optional sink so the caller can report *why* nothing answered when the
+   * result is null (quota spent vs. no keys vs. provider errors).
+   */
+  sink?: { trail: string[] },
+): Promise<HybridAnalysisResult | null> {
   const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const secondOpinionTimeoutMs = input.secondOpinionTimeoutMs ?? timeoutMs;
   const tiebreakTimeoutMs = input.tiebreakTimeoutMs ?? DEFAULT_TIEBREAK_TIMEOUT_MS;
-  const { messages, imageAttached, systemPrompt } = input;
+  const { messages, systemPrompt } = input;
+  const hasImage = input.imageAttached || hasInlineImage(messages);
 
-  const [geminiSettled, openrouterSettled] = await Promise.allSettled([
-    callGemini(messages, systemPrompt, imageAttached, timeoutMs),
-    callOpenRouter(messages, systemPrompt, imageAttached, timeoutMs),
-  ]);
+  const trail: string[] = sink?.trail ?? [];
+  const recordTrail = (attempts: VisionAttempt[]) => {
+    for (const attempt of attempts) {
+      trail.push(`${attempt.tier}:${attempt.ok ? "ok" : attempt.skipped ?? attempt.failure ?? "failed"}`);
+    }
+  };
 
-  const gemini = settledResult(geminiSettled);
-  const openrouter = settledResult(openrouterSettled);
+  // ── First opinion: the best rung with free quota left ──────────────────────
+  const primarySession = createVisionSession({ messages, systemPrompt, hasImage, timeoutMs });
+  const primary = await primarySession.next();
+  recordTrail(primarySession.attempts());
 
-  if (!gemini && !openrouter) return null;
+  if (!primary) return null;
 
-  if (gemini && !openrouter) {
+  const primaryResult = toProviderResult(primary);
+
+  if (isConfident(primaryResult.structured)) {
     return {
-      text: gemini.text,
-      provider: gemini.provider,
-      structured: gemini.structured,
-      agreement: 0.65,
+      text: primaryResult.text,
+      provider: primaryResult.provider,
+      structured: primaryResult.structured,
+      agreement: 1,
       consensus: false,
-      sources: [gemini.provider],
+      sources: [primary.provider],
+      tiers: [primary.tier],
+      independent: false,
+      trail,
     };
   }
 
-  if (openrouter && !gemini) {
+  // ── Second opinion: different provider family first, then the remaining rungs
+  const secondarySession = createVisionSession({
+    messages,
+    systemPrompt,
+    hasImage,
+    timeoutMs: secondOpinionTimeoutMs,
+    ladder: ladderWithout(primary.providerKey),
+  });
+  let secondary = await secondarySession.next();
+  recordTrail(secondarySession.attempts());
+
+  if (!secondary) {
+    // No cross-family rung left — fall back to the rest of the primary ladder.
+    secondary = await primarySession.next();
+    recordTrail(primarySession.attempts().slice(-1));
+  }
+
+  if (!secondary) {
     return {
-      text: openrouter.text,
-      provider: openrouter.provider,
-      structured: openrouter.structured,
+      text: primaryResult.text,
+      provider: primaryResult.provider,
+      structured: primaryResult.structured,
       agreement: 0.65,
       consensus: false,
-      sources: [openrouter.provider],
+      sources: [primary.provider],
+      tiers: [primary.tier],
+      independent: false,
+      trail,
     };
   }
 
-  const agreement = scoreAgreement(gemini!.structured, openrouter!.structured);
+  const secondaryResult = toProviderResult(secondary);
+  const independent = secondary.providerKey !== primary.providerKey;
+  const agreement = scoreAgreement(primaryResult.structured, secondaryResult.structured);
 
   if (agreement >= AGREEMENT_THRESHOLD) {
-    const merged = mergeStructured(gemini!.structured, openrouter!.structured, agreement);
     return {
-      text: gemini!.text,
-      provider: `Hybrid consensus (${gemini!.provider} + ${openrouter!.provider})`,
-      structured: merged,
+      text: primaryResult.text,
+      provider: `Vision consensus (${primary.provider} + ${secondary.provider})`,
+      structured: mergeStructured(primaryResult.structured, secondaryResult.structured, agreement),
       agreement,
       consensus: true,
-      sources: [gemini!.provider, openrouter!.provider],
+      sources: [primary.provider, secondary.provider],
+      tiers: [primary.tier, secondary.tier],
+      independent,
+      trail,
     };
   }
 
+  // ── Disagreement: settle it with a cheap text-only tiebreaker ─────────────
   let tie: ProviderResult | null = null;
   try {
-    tie = await callGroqTiebreaker(systemPrompt, gemini!, openrouter!, tiebreakTimeoutMs);
+    tie = await callGroqTiebreaker(systemPrompt, primaryResult, secondaryResult, tiebreakTimeoutMs);
   } catch {
     tie = null;
   }
 
   if (tie) {
+    trail.push("groq-tiebreak:ok");
     return {
       text: tie.text,
-      provider: `Hybrid + ${tie.provider}`,
-      structured: tie.structured || mergeStructured(gemini!.structured, openrouter!.structured, agreement),
+      provider: `Vision + ${tie.provider}`,
+      structured: tie.structured || mergeStructured(primaryResult.structured, secondaryResult.structured, agreement),
       agreement,
       consensus: false,
-      sources: [gemini!.provider, openrouter!.provider, tie.provider],
+      sources: [primary.provider, secondary.provider, tie.provider],
+      tiers: [primary.tier, secondary.tier],
+      independent,
+      trail,
     };
   }
 
-  const fallback = (Number(gemini!.structured?.confidence_pct) || 0) >= (Number(openrouter!.structured?.confidence_pct) || 0)
-    ? gemini!
-    : openrouter!;
+  const fallback =
+    (Number(primaryResult.structured?.confidence_pct) || 0) >=
+    (Number(secondaryResult.structured?.confidence_pct) || 0)
+      ? primaryResult
+      : secondaryResult;
 
   return {
     text: fallback.text,
@@ -379,6 +393,9 @@ export async function runHybridAnalysis(input: HybridAnalysisInput): Promise<Hyb
     structured: fallback.structured,
     agreement,
     consensus: false,
-    sources: [gemini!.provider, openrouter!.provider],
+    sources: [primary.provider, secondary.provider],
+    tiers: [primary.tier, secondary.tier],
+    independent,
+    trail,
   };
 }

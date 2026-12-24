@@ -13,7 +13,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { corsHeaders } from "@/lib/cors";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { AI_REQUEST_TIMEOUT_MS } from "@/lib/ai-models";
+import { AI_REQUEST_TIMEOUT_MS, freeBudgetFor } from "@/lib/ai-models";
+import { claimBudget, noteBudgetOutcome } from "@/lib/ai/provider-budget";
 import { generateGeminiContent } from "@/lib/ai/gemini";
 
 const MAX_MESSAGES = 20;
@@ -67,6 +68,16 @@ export async function POST(req: NextRequest) {
       Keep answers concise and clear so they are easily understood when read aloud.
     `;
 
+    // Chat spends the same free Gemini project quota as crop-disease diagnosis,
+    // so it claims from the shared ledger and degrades to the offline reply
+    // rather than using up the analyzer's last requests.
+    if (!claimBudget("gemini", freeBudgetFor("gemini")).allowed) {
+      return json({
+        ok: true,
+        text: "দুঃখিত, আজকের ফ্রি এপিআই কোটা শেষ। আগামীকাল আবার চেষ্টা করুন, অথবা ফসল ক্যালেন্ডার ও বাজার মূল্য দেখুন।",
+      }, { origin });
+    }
+
     const outcome = await generateGeminiContent({
       contents: messages.map((m: { role: string; content: string }) => ({
         role: m.role === "user" ? ("user" as const) : ("model" as const),
@@ -78,6 +89,10 @@ export async function POST(req: NextRequest) {
       // Copilot answers are longer than a diagnostic blurb; allow twice the
       // shared budget before giving up on the provider.
       timeoutMs: AI_REQUEST_TIMEOUT_MS * 2,
+    });
+
+    noteBudgetOutcome("gemini", {
+      status: outcome.ok ? "ok" : outcome.reason === "http" && outcome.status === 429 ? "rate_limited" : "error",
     });
 
     if (!outcome.ok) {

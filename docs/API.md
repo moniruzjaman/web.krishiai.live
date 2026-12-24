@@ -127,7 +127,7 @@ Two request shapes are accepted:
 {
   "ok": true,
   "offline": false,
-  "provider": "Hybrid consensus (Gemini 3.5 Flash (vision) + OpenRouter / qwen2.5-vl-72b-instruct)",
+  "provider": "Vision consensus (Gemini Flash (vision) + OpenRouter nemotron-3.5-super-vl)",
   "confidence_pct": 82,
   "structured": {
     "disease_name": "Rice Leaf Blast",
@@ -158,9 +158,14 @@ Behaviour worth knowing when integrating:
 - **Confidence gate:** if the offline CABI engine reaches 70% confidence the
   response is returned in well under a second with
   `"provider": "CABI Offline Engine"`.
-- **Time budget:** primary providers 5.5 s + Groq tiebreak 2.5 s, inside
-  `maxDuration = 10`. On any failure the route still returns `ok: true` with the
-  offline result and `needs_ai_review: true`.
+- **Time budget:** first opinion 5.5 s, second opinion 5.5 s, tiebreak 2.5 s,
+  inside `maxDuration = 20`. The common case (a confident first answer) returns
+  after a single provider call. On any failure the route still returns
+  `ok: true` with the offline result and `needs_ai_review: true`.
+- **Vision orchestration:** providers are tried best → good from the free-tier
+  ladder, with per-provider request budgets. See
+  [docs/VISION-LADDER.md](./VISION-LADDER.md) for the order, the free limits and
+  the env overrides.
 - **Rate limit:** 10 requests / 10 minutes per session (or IP) → `429` with
   `retry_after`.
 
@@ -199,7 +204,7 @@ message, 20 requests / 10 min per session/IP.
 | `GET /api/alerts` | Region-based pest/weather/disease alerts |
 | `GET /api/crop-prices` / `/api/market` | Live market price data |
 | `GET /api/news` | Agri-news bulletin (`maxDuration = 30`, 30-min in-memory cache) |
-| `GET /api/dashboard/status` / `usage` / `deployments` | Operator telemetry — requires a session in `OPERATOR_EMAILS` |
+| `GET /api/dashboard/status` / `usage` / `deployments` | Operator telemetry (includes `vision.ladder` + `vision.budgets`) — requires a session in `OPERATOR_EMAILS` |
 | `POST /api/push/subscribe` / `unsubscribe` | Web Push subscription management |
 | `POST /api/push/send` | Cron-only push fan-out (`Authorization: Bearer $CRON_SECRET`) |
 

@@ -9,6 +9,8 @@
 import { NextRequest } from "next/server";
 import { corsHeaders, corsNextResponse } from "@/lib/cors";
 import { saveChatExchange } from "@/lib/turso";
+import { freeBudgetFor } from "@/lib/ai-models";
+import { claimBudget, noteBudgetOutcome } from "@/lib/ai/provider-budget";
 import { generateGeminiContent, type GeminiPart } from "@/lib/ai/gemini";
 
 export async function OPTIONS(request: NextRequest) {
@@ -96,12 +98,22 @@ async function callGeminiMultimodal(
 
   if (geminiContents.length === 0) return null;
 
+  // Shared free Gemini project quota — see ai/provider-budget.ts.
+  if (!claimBudget("gemini", freeBudgetFor("gemini")).allowed) {
+    console.warn("[chat/multimodal] Gemini free budget exhausted");
+    return null;
+  }
+
   const outcome = await generateGeminiContent({
     contents: geminiContents,
     systemInstruction: systemPrompt,
     temperature: 0.7,
     maxTokens: 2048,
     timeoutMs: 15_000,
+  });
+
+  noteBudgetOutcome("gemini", {
+    status: outcome.ok ? "ok" : outcome.reason === "http" && outcome.status === 429 ? "rate_limited" : "error",
   });
 
   if (!outcome.ok) {

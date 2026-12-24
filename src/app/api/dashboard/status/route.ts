@@ -9,6 +9,8 @@ import { handleOptions, corsNextResponse } from "@/lib/cors";
 import { getOrchestrationStats, getTaskRoutingMap } from "@/lib/openrouter";
 import { requireOperator } from "@/lib/require-auth";
 import { GEMINI_MODEL, GROQ_MODEL, OPENROUTER_CHAT_MODEL } from "@/lib/ai-models";
+import { describeVisionLadder } from "@/lib/ai/vision";
+import { getBudgetSnapshot } from "@/lib/ai/provider-budget";
 import { APP_VERSION } from "@/lib/version";
 
 export async function OPTIONS(request: NextRequest) {
@@ -96,11 +98,18 @@ export async function GET(request: NextRequest) {
         downProviders: orchestration.downProviders,
         taskRoutingMap: routingMap,
       },
+      // Free-tier vision ladder: order, configuration and the remaining
+      // per-provider budget. Answers "why is the analyzer on the weakest model
+      // today?" without digging through logs.
+      vision: {
+        ladder: describeVisionLadder(),
+        budgets: getBudgetSnapshot(),
+      },
       deployment: {
         platform: 'vercel',
         region: 'hkg1',
         framework: 'nextjs-16',
-        runtime: 'bun',
+        runtime: 'nodejs',
       },
     },
     { origin, methods: ['GET'], headers: { 'Cache-Control': 'private, no-store' } }
