@@ -24,6 +24,7 @@ import {
   useSyncExternalStore,
   useMemo,
 } from "react";
+import { useRouter } from "next/navigation";
 import { subscribeToPush } from "@/lib/pushClient";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -322,6 +323,7 @@ const MENU_ITEMS = [
 
 // ── Component ────────────────────────────────────────────────────────────────
 export default function ProfilePage() {
+  const router = useRouter();
   // ── localStorage-backed state via useSyncExternalStore ───────────────────
   const [userNameRaw, setUserNameRaw] = useLocalStorageString(
     USER_NAME_KEY,
@@ -433,13 +435,13 @@ export default function ProfilePage() {
           setShowActivity((prev) => !prev);
           break;
         case "saved":
-          window.location.href = "/tools/crop-library";
+          router.push("/tools/crop-library");
           break;
         case "notifications":
           setShowNotifications((prev) => !prev);
           break;
         case "help":
-          window.location.href = "/chat";
+          router.push("/chat");
           break;
         case "settings":
           setShowSettings((prev) => !prev);

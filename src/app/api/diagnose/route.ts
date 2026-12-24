@@ -24,14 +24,20 @@ import {
   getFRACOptionsForDisease, getIRACOptionsForPest
 } from "@/lib/cabi/resistanceDB";
 import { runHybridAnalysis } from "@/lib/hybrid-analysis";
+import { inlineImageErrorMessage, parseInlineImage } from "@/lib/image";
 
 // ─── Vercel Function Config ──────────────────────────────────────────────────
 export const maxDuration = 10; // 10 seconds (hobby plan limit)
 
 // ─── Constants ──────────────────────────────────────────────────────────────
-const AI_TIMEOUT_MS = 6_000;        // 6s max for AI call (leaves 4s buffer for Vercel 10s)
+// Budget maths (must sum to less than maxDuration):
+//   primary providers 5.5s + Groq tiebreak 2.5s = 8s, leaving ~2s for the
+//   offline engine, Turso persistence and JSON serialisation.
+const AI_TIMEOUT_MS = 5_500;
+const AI_TIEBREAK_TIMEOUT_MS = 2_500;
 const CONFIDENCE_THRESHOLD = 70;     // Offline confidence above this → skip AI
-const MAX_IMAGE_CHARS = 800_000;     // ~600KB base64
+const MAX_BODY_BYTES = 12 * 1024 * 1024; // hard cap on the whole request body
+const MAX_INLINE_IMAGE_BYTES = 600 * 1024; // decoded image budget (~800k base64 chars)
 
 // ─── CABI System Prompt (condensed for speed — full prompt was 600+ lines) ──
 const SYSTEM_PROMPT = `You are a CABI Plantwise diagnostic AI for Bangladesh. Diagnose the crop disease based on the provided symptoms, image, and field observations.
@@ -101,10 +107,18 @@ function stripStructuredJson(text: string) {
   return text.slice(0, s).trim() + text.slice(e + endMarker.length).trim();
 }
 
-function compressImage(dataUrl: string, maxChars: number = MAX_IMAGE_CHARS): string {
-  if (dataUrl.length <= maxChars) return dataUrl;
-  // Truncate oversized images
-  return dataUrl.slice(0, maxChars);
+/**
+ * Older revisions "compressed" by truncating the base64 string, which corrupts
+ * the image bytes — every real phone photo reached the providers as invalid
+ * data. The client now downscales (src/lib/image.ts) and the server rejects
+ * anything still oversized instead of mutating it.
+ */
+function prepareImage(rawImage: unknown):
+  | { ok: true; dataUrl: string; mimeType: string }
+  | { ok: false; error: string } {
+  const parsed = parseInlineImage(rawImage);
+  if (parsed.ok) return { ok: true, dataUrl: parsed.dataUrl, mimeType: parsed.mimeType };
+  return { ok: false, error: inlineImageErrorMessage(parsed.reason) };
 }
 
 function extractPlainUserText(messages: any[]): string {
@@ -116,8 +130,6 @@ function extractPlainUserText(messages: any[]): string {
 
 // ─── Convert offline diagnosis to API response format ───────────────────────
 function offlineToStructured(offline: any, crop: string, symptoms: string[], infectedPart?: string, eliminationAnswers?: Record<string, string>, triangleAnswers?: Record<string, string>) {
-  // Map offline confidence to percentage
-  const confidenceMap: Record<string, number> = { high: 85, medium: 55, low: 30 };
   const confidencePct = offline.specificDisease
     ? (offline.specificDisease.confidence === 'high' ? 85 : offline.specificDisease.confidence === 'medium' ? 55 : 30)
     : (offline.confidence === 'high' ? 75 : offline.confidence === 'medium' ? 50 : 25);
@@ -160,8 +172,8 @@ function offlineToStructured(offline: any, crop: string, symptoms: string[], inf
   }
 
   // Build top candidates
-  const topCandidates = (offline.cropDiseaseMatches || []).slice(0, 3).map((match: any, i: number) => ({
-    rank: i + 1,
+  const topCandidates = (offline.cropDiseaseMatches || []).slice(0, 3).map((match: any, index: number) => ({
+    rank: index + 1,
     name_bn: match.nameBn || match.name,
     name_en: match.name,
     scientific_name: match.pathogen || '',
@@ -328,6 +340,7 @@ function offlineToStructured(offline: any, crop: string, symptoms: string[], inf
 function normalizeToMessages(body: any): {
   messages: any[]; crop: string; district: string; infectedPart: string;
   eliminationAnswers: Record<string, string>; triangleAnswers: Record<string, string>;
+  imageError?: string;
 } {
   if (body.messages && Array.isArray(body.messages) && body.messages.length > 0) {
     return {
@@ -339,6 +352,7 @@ function normalizeToMessages(body: any): {
 
   const { image, symptoms, crop, description, district, infectedPart, eliminationAnswers, triangleAnswers } = body;
   const content: any[] = [];
+  let imageError: string | undefined;
   const textParts: string[] = [];
   if (crop) textParts.push(`ফসল: ${crop}`);
   if (symptoms && Array.isArray(symptoms) && symptoms.length > 0) textParts.push(`লক্ষণসমূহ: ${symptoms.join(", ")}`);
@@ -365,9 +379,20 @@ function normalizeToMessages(body: any): {
   if (textParts.length > 0) content.push({ type: "text", text: textParts.join("\n") });
 
   if (image) {
-    const compressed = compressImage(image);
-    const match = compressed.match(/^data:([^;]+);base64,(.+)$/);
-    if (match) content.push({ type: "image", source: { type: "base64", media_type: match[1], data: match[2] } });
+    // Never truncate: a corrupt image is worse than a clear "please retry".
+    const prepared = prepareImage(image);
+    if (prepared.ok) {
+      content.push({
+        type: "image",
+        source: {
+          type: "base64",
+          media_type: prepared.mimeType,
+          data: prepared.dataUrl.replace(/^data:[^;]+;base64,/, ""),
+        },
+      });
+    } else {
+      imageError = prepared.error;
+    }
   }
 
   if (content.length === 0) content.push({ type: "text", text: "কৃষি রোগ নির্ণয় অনুরোধ" });
@@ -378,6 +403,7 @@ function normalizeToMessages(body: any): {
     infectedPart: infectedPart || "",
     eliminationAnswers: eliminationAnswers || {},
     triangleAnswers: triangleAnswers || {},
+    imageError,
   };
 }
 
@@ -402,8 +428,38 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Reject pathologically large bodies before parsing them into memory.
+    const declaredLength = Number(req.headers.get("content-length") || 0);
+    if (declaredLength > MAX_BODY_BYTES) {
+      return NextResponse.json(
+        { ok: false, error: "অনুরোধটি অত্যন্ত বড়। ছবির আকার কমিয়ে আবার চেষ্টা করুন।" },
+        { status: 413 }
+      );
+    }
+
     const rawBody = await req.json();
-    const { messages, crop, district, infectedPart, eliminationAnswers, triangleAnswers } = normalizeToMessages(rawBody);
+    const { messages, crop, district, infectedPart, eliminationAnswers, triangleAnswers, imageError } =
+      normalizeToMessages(rawBody);
+
+    if (imageError) {
+      return NextResponse.json({ ok: false, error: imageError }, { status: 413 });
+    }
+
+    // The OpenAI-style request shape carries images inside message blocks —
+    // validate those too, so neither shape can smuggle an oversized payload.
+    for (const message of messages) {
+      if (!Array.isArray(message?.content)) continue;
+      for (const block of message.content) {
+        if (block?.type !== "image") continue;
+        const data = block?.source?.data;
+        if (typeof data !== "string" || data.length * 1.37 > MAX_INLINE_IMAGE_BYTES) {
+          return NextResponse.json(
+            { ok: false, error: "ছবিটি অত্যন্ত বড়। অনুগ্রহ করে ছোট ছবি ব্যবহার করুন।" },
+            { status: 413 }
+          );
+        }
+      }
+    }
 
     if (!messages.length) {
       return NextResponse.json({ ok: false, error: "Messages are required" }, { status: 400 });
@@ -455,9 +511,10 @@ export async function POST(req: NextRequest) {
     if (offlineConfidence >= CONFIDENCE_THRESHOLD) {
       const elapsed = Date.now() - startTime;
 
-      // Save to Turso (non-blocking)
+      // Persist before responding — a `void`-ed write is regularly dropped when
+      // the serverless instance freezes right after the response is sent.
       if (hasTurso()) {
-        saveDiagnosis({
+        await saveDiagnosis({
           session_id: `diag_${Date.now()}`,
           crop, disease_name: structured.disease_name,
           disease_name_bn: structured.disease_name_bn,
@@ -467,7 +524,9 @@ export async function POST(req: NextRequest) {
           provider: 'Offline CABI Engine', symptoms: plainText.slice(0, 500),
           infected_part: infectedPart, district, image_attached: imageAttached,
           elapsed_ms: elapsed,
-        }).catch(() => {});
+        }).catch((err) => {
+          console.error("[diagnose] persistence failed:", err instanceof Error ? err.message : err);
+        });
       }
 
       return NextResponse.json({
@@ -494,6 +553,8 @@ export async function POST(req: NextRequest) {
           imageAttached,
           systemPrompt: SYSTEM_PROMPT,
           timeoutMs: AI_TIMEOUT_MS,
+          // Keeps primary + tiebreak inside maxDuration (see constants above).
+          tiebreakTimeoutMs: AI_TIEBREAK_TIMEOUT_MS,
         });
         if (hybrid) {
           aiResult = { text: hybrid.text, provider: hybrid.provider, structured: hybrid.structured };
@@ -533,9 +594,9 @@ export async function POST(req: NextRequest) {
         finalStructured.disclaimer = '⚠️ রাসায়নিক প্রয়োগের আগে অবশ্যই স্থানীয় DAE/SAAO কর্মকর্তার পরামর্শ নিন।';
       }
 
-      // Save to Turso
+      // Save to Turso (awaited — see note above)
       if (hasTurso()) {
-        saveDiagnosis({
+        await saveDiagnosis({
           session_id: `diag_${Date.now()}`,
           crop, disease_name: finalStructured.disease_name,
           disease_name_bn: finalStructured.disease_name_bn,
@@ -545,7 +606,9 @@ export async function POST(req: NextRequest) {
           provider: aiProvider, symptoms: plainText.slice(0, 500),
           infected_part: infectedPart, district, image_attached: imageAttached,
           elapsed_ms: elapsed,
-        }).catch(() => {});
+        }).catch((err) => {
+          console.error("[diagnose] persistence failed:", err instanceof Error ? err.message : err);
+        });
       }
 
       return NextResponse.json({
@@ -565,7 +628,7 @@ export async function POST(req: NextRequest) {
     //         ALWAYS return ok:true so frontend never shows "network error"
     // ═══════════════════════════════════════════════════════════════════════
     if (hasTurso()) {
-      saveDiagnosis({
+      await saveDiagnosis({
         session_id: `diag_${Date.now()}`,
         crop, disease_name: structured.disease_name,
         disease_name_bn: structured.disease_name_bn,
@@ -575,7 +638,9 @@ export async function POST(req: NextRequest) {
         provider: 'Offline Fallback', symptoms: plainText.slice(0, 500),
         infected_part: infectedPart, district, image_attached: imageAttached,
         elapsed_ms: elapsed,
-      }).catch(() => {});
+      }).catch((err) => {
+        console.error("[diagnose] persistence failed:", err instanceof Error ? err.message : err);
+      });
     }
 
     return NextResponse.json({

@@ -267,7 +267,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchData, 30000); // Auto-refresh every 30s
+    const interval = setInterval(fetchData, 60000); // Auto-refresh every 60s (auth round-trip per tick)
     return () => clearInterval(interval);
   }, [fetchData]);
 

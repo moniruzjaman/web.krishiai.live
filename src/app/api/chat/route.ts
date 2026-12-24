@@ -9,6 +9,7 @@
 import { NextRequest } from "next/server";
 import { corsHeaders, corsNextResponse } from "@/lib/cors";
 import { saveChatExchange } from "@/lib/turso";
+import { GEMINI_MODEL } from "@/lib/ai-models";
 
 export async function OPTIONS(request: NextRequest) {
   return new Response(null, {
@@ -52,6 +53,16 @@ function getSeasonContext(): string {
 // ── Input validation ────────────────────────────────────────────────────────
 const MAX_MESSAGE_LENGTH = 5000;
 const MAX_MESSAGES = 20;
+const MAX_BODY_BYTES = 12 * 1024 * 1024;
+/** Attachments we forward to Gemini as inline data. */
+const ALLOWED_ATTACHMENT_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+  "text/plain",
+] as const;
+const MAX_ATTACHMENT_BASE64_CHARS = 8_000_000; // ~6 MB binary
 
 // ── Multimodal Gemini call ──────────────────────────────────────────────────
 interface ChatAttachment {
@@ -69,8 +80,10 @@ async function callGeminiMultimodal(
   if (!apiKey) return null;
 
   try {
+    // Keep assistant turns: filtering them out silently destroyed multi-turn
+    // context for every conversation that included an attachment.
     const geminiContents = contents
-      .filter((m) => m.role === "user")
+      .filter((m) => (m.role === "user" || m.role === "assistant") && (m.content || m.attachment))
       .map((m) => {
         const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [];
 
@@ -89,7 +102,7 @@ async function callGeminiMultimodal(
           });
         }
 
-        return { role: "user" as const, parts };
+        return { role: m.role === "assistant" ? ("model" as const) : ("user" as const), parts };
       });
 
     // If no user messages have attachments, fall back to text-only
@@ -103,7 +116,7 @@ async function callGeminiMultimodal(
 
     // Key in header, not URL query string (log/leak hygiene).
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
       {
         method: "POST",
         headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
@@ -124,7 +137,7 @@ async function callGeminiMultimodal(
     return {
       text,
       provider: "Gemini",
-      model: "gemini-3.5-flash",
+      model: GEMINI_MODEL,
       tokensUsed: data?.usageMetadata?.totalTokenCount || 0,
     };
   } catch (e) {
@@ -137,6 +150,15 @@ export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");
 
   try {
+    // Refuse oversized bodies before buffering them into memory.
+    const declaredLength = Number(request.headers.get("content-length") || 0);
+    if (declaredLength > MAX_BODY_BYTES) {
+      return corsNextResponse(
+        { ok: false, error: "ফাইলটি অত্যন্ত বড়। সর্বোচ্চ ~৬ মেগাবাইট ফাইল পাঠানো যায়।" },
+        { status: 413, origin }
+      );
+    }
+
     const body = await request.json();
     const { messages, conversationId } = body;
 
@@ -160,6 +182,25 @@ export async function POST(request: NextRequest) {
           { ok: false, error: "বার্তা অত্যন্ত দীর্ঘ" },
           { status: 400, origin }
         );
+      }
+      const attachment = msg?.attachment as ChatAttachment | undefined;
+      if (attachment) {
+        const type = String(attachment.mimeType || "").toLowerCase();
+        if (!(ALLOWED_ATTACHMENT_TYPES as readonly string[]).includes(type)) {
+          return corsNextResponse(
+            { ok: false, error: "এই ধরনের ফাইল সমর্থিত নয়। ছবি (JPEG/PNG/WebP), PDF বা টেক্সট ফাইল দিন।" },
+            { status: 415, origin }
+          );
+        }
+        if (typeof attachment.base64 !== "string" || attachment.base64.length === 0) {
+          return corsNextResponse({ ok: false, error: "ফাইলটি পড়া যায়নি" }, { status: 400, origin });
+        }
+        if (attachment.base64.length > MAX_ATTACHMENT_BASE64_CHARS) {
+          return corsNextResponse(
+            { ok: false, error: "ফাইলটি অত্যন্ত বড়। ছোট ছবি বা PDF ব্যবহার করুন।" },
+            { status: 413, origin }
+          );
+        }
       }
     }
 
@@ -213,6 +254,14 @@ ${seasonContext}`;
 
       const multimodalResult = await callGeminiMultimodal(userContents, systemPrompt);
       if (multimodalResult) {
+        // Vision calls are the most expensive path and were previously invisible
+        // to the usage ledger.
+        try {
+          const { logUsage } = await import("@/lib/supabase/quota");
+          await logUsage("chat", multimodalResult.provider, multimodalResult.model, multimodalResult.tokensUsed);
+        } catch (e) {
+          console.warn("[chat] usage logging failed:", e instanceof Error ? e.message : e);
+        }
         reply = multimodalResult.text;
         model = multimodalResult.model;
         provider = multimodalResult.provider;
@@ -258,12 +307,16 @@ ${seasonContext}`;
       ? latestUserMessage.content
       : latestUserMessage?.content?.find?.((part: { type?: string; text?: string }) => part.type === "text")?.text || "";
     if (typeof conversationId === "string" && conversationId.length >= 8 && persistedUserText) {
-      void saveChatExchange({
+      // Awaited: a `void`-ed write is dropped when the instance freezes after
+      // the response is flushed.
+      await saveChatExchange({
         session_id: conversationId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80),
         user_message: persistedUserText,
         assistant_message: reply,
         provider,
         model: model || "fallback",
+      }).catch((err) => {
+        console.error("[chat] transcript persistence failed:", err instanceof Error ? err.message : err);
       });
     }
 

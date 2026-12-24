@@ -36,9 +36,16 @@ export function getTursoClient(): Client | null {
 
 // ─── Schema initialization (auto-creates tables) ───────────────
 let _schemaInitialized = false;
+let _schemaPromise: Promise<void> | null = null;
 
 export async function ensureSchema(): Promise<void> {
   if (_schemaInitialized) return;
+  // Concurrent requests on a cold instance used to each re-run the DDL.
+  if (!_schemaPromise) _schemaPromise = initSchema();
+  await _schemaPromise;
+}
+
+async function initSchema(): Promise<void> {
   const db = getTursoClient();
   if (!db) return;
 
@@ -67,7 +74,7 @@ export async function ensureSchema(): Promise<void> {
         district TEXT,
         image_attached INTEGER DEFAULT 0,
         elapsed_ms INTEGER DEFAULT 0,
-        created_at TEXT DEFAULT (datetime('now'))
+        created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
       )
     `);
 
@@ -86,7 +93,7 @@ export async function ensureSchema(): Promise<void> {
         approved INTEGER DEFAULT 0,
         user_comment TEXT,
         correct_diagnosis TEXT,
-        created_at TEXT DEFAULT (datetime('now')),
+        created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
         FOREIGN KEY (diagnosis_id) REFERENCES diagnoses(id)
       )
     `);
@@ -103,7 +110,7 @@ export async function ensureSchema(): Promise<void> {
         disease_name TEXT NOT NULL,
         reporter_hash TEXT,
         confirmed INTEGER DEFAULT 0,
-        created_at TEXT DEFAULT (datetime('now'))
+        created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
       )
     `);
 
@@ -125,8 +132,8 @@ export async function ensureSchema(): Promise<void> {
     // Durable text-only chat history. Attachments are intentionally not stored.
     await db.execute(`CREATE TABLE IF NOT EXISTS chat_sessions (
       id TEXT PRIMARY KEY,
-      last_message_at TEXT DEFAULT (datetime('now')),
-      created_at TEXT DEFAULT (datetime('now'))
+      last_message_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     )`);
     await db.execute(`CREATE TABLE IF NOT EXISTS chat_messages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -135,7 +142,7 @@ export async function ensureSchema(): Promise<void> {
       content TEXT NOT NULL,
       provider TEXT,
       model TEXT,
-      created_at TEXT DEFAULT (datetime('now')),
+      created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
       FOREIGN KEY (session_id) REFERENCES chat_sessions(id) ON DELETE CASCADE
     )`);
     await db.execute(`CREATE INDEX IF NOT EXISTS idx_chat_messages_session ON chat_messages(session_id, created_at)`);
@@ -260,7 +267,7 @@ export async function saveChatExchange(entry: {
       { sql: `INSERT OR IGNORE INTO chat_sessions (id) VALUES (?)`, args: [entry.session_id] },
       { sql: `INSERT INTO chat_messages (session_id, role, content) VALUES (?, 'user', ?)`, args: [entry.session_id, entry.user_message.slice(0, 5000)] },
       { sql: `INSERT INTO chat_messages (session_id, role, content, provider, model) VALUES (?, 'assistant', ?, ?, ?)`, args: [entry.session_id, entry.assistant_message.slice(0, 10000), entry.provider || null, entry.model || null] },
-      { sql: `UPDATE chat_sessions SET last_message_at = datetime('now') WHERE id = ?`, args: [entry.session_id] },
+      { sql: `UPDATE chat_sessions SET last_message_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`, args: [entry.session_id] },
     ], "write");
   } catch (err: any) {
     console.error('Turso saveChatExchange error:', err?.message || err);
@@ -284,11 +291,14 @@ export async function getDiseaseStats(days: number = 30): Promise<{
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 
     const [cropsRes, diseasesRes, districtRes, feedbackRes, totalRes] = await Promise.all([
-      db.execute({ sql: `SELECT crop, COUNT(*) as count FROM diagnoses WHERE created_at >= ? GROUP BY crop ORDER BY count DESC LIMIT 20`, args: [since] }),
-      db.execute({ sql: `SELECT disease_name, COUNT(*) as count FROM diagnoses WHERE created_at >= ? AND disease_name IS NOT NULL GROUP BY disease_name ORDER BY count DESC LIMIT 20`, args: [since] }),
-      db.execute({ sql: `SELECT district, COUNT(*) as count FROM diagnoses WHERE created_at >= ? AND district IS NOT NULL GROUP BY district ORDER BY count DESC LIMIT 20`, args: [since] }),
-      db.execute({ sql: `SELECT CAST(SUM(CASE WHEN approved = 1 THEN 1 ELSE 0 END) AS REAL) / MAX(COUNT(*), 1) as rate FROM diagnosis_feedback WHERE created_at >= ?`, args: [since] }),
-      db.execute({ sql: `SELECT COUNT(*) as total FROM diagnoses WHERE created_at >= ?`, args: [since] }),
+      // datetime(...) normalises legacy 'YYYY-MM-DD HH:MM:SS' rows and ISO rows
+      // before comparing: a plain string compare dropped every row on the
+      // boundary day because ' ' sorts before 'T'.
+      db.execute({ sql: `SELECT crop, COUNT(*) as count FROM diagnoses WHERE datetime(created_at) >= datetime(?) GROUP BY crop ORDER BY count DESC LIMIT 20`, args: [since] }),
+      db.execute({ sql: `SELECT disease_name, COUNT(*) as count FROM diagnoses WHERE datetime(created_at) >= datetime(?) AND disease_name IS NOT NULL GROUP BY disease_name ORDER BY count DESC LIMIT 20`, args: [since] }),
+      db.execute({ sql: `SELECT district, COUNT(*) as count FROM diagnoses WHERE datetime(created_at) >= datetime(?) AND district IS NOT NULL GROUP BY district ORDER BY count DESC LIMIT 20`, args: [since] }),
+      db.execute({ sql: `SELECT CAST(SUM(CASE WHEN approved = 1 THEN 1 ELSE 0 END) AS REAL) / MAX(COUNT(*), 1) as rate FROM diagnosis_feedback WHERE datetime(created_at) >= datetime(?)`, args: [since] }),
+      db.execute({ sql: `SELECT COUNT(*) as total FROM diagnoses WHERE datetime(created_at) >= datetime(?)`, args: [since] }),
     ]);
 
     return {

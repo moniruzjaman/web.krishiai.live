@@ -11,7 +11,7 @@
  * - Location-aware suggestions
  */
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { Suspense } from "react";
 import { useLocation } from "@/context/LocationContext";
 import ErrorBoundary from "@/components/ErrorBoundary";

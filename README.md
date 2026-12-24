@@ -6,9 +6,10 @@
 
 ## প্রযুক্তি
 
-- **Next.js 16** (App Router, Turbopack)
+- **Next.js 16** (App Router)
 - **TypeScript** + **Tailwind CSS 4**
-- **Bun** — প্যাকেজ ম্যানেজার ও রানটাইম
+- **npm** — প্যাকেজ ম্যানেজার (`package-lock.json` একমাত্র লকফাইল)
+- **Vitest** — ইউনিট টেস্ট
 - **shadcn/ui** — নির্বাচিত UI কম্পোনেন্ট
 - **Leaflet** — ইন্টারেক্টিভ মানচিত্র (OpenStreetMap + Esri Satellite)
 - **Supabase** — Auth, quota management, usage tracking
@@ -22,8 +23,11 @@
 | অর্ডার | প্রদানকারী | মডেল | ভূমিকা |
 | ------ | ----------- | ------ | ----- |
 | ১ (প্রাথমিক) | **Gemini** | `gemini-3.5-flash` | রিজনিং, মাল্টিমোডাল (ছবি/PDF/ডক), ভিশন |
-| ২ (ফলব্যাক) | **OpenRouter** | `qwen2.5-vl-72b-instruct:free` | ভিশন, বিস্তৃত মডেল অ্যাক্সেস, কনসেনসাস |
-| ৩ (ফলব্যাক) | **Groq** | `llama-3.2-11b-vision-preview` | দ্রুত টেক্সট, লো-লেটেন্সি, টাইব্রেকার |
+| ২ (ফলব্যাক) | **OpenRouter** | `qwen2.5-vl-72b-instruct:free` (ভিশন) / `qwen2.5-72b-instruct:free` (টেক্সট) | ভিশন, বিস্তৃত মডেল অ্যাক্সেস, কনসেনসাস |
+| ৩ (ফলব্যাক) | **Groq** | `llama-3.1-8b-instant` (শুধু টেক্সট) | দ্রুত টেক্সট, লো-লেটেন্সি, টাইব্রেকার |
+
+> মডেল আইডি সব `src/lib/ai-models.ts`-এ কেন্দ্রীভূত। কোড না বদলিয়ে
+> `GEMINI_MODEL`, `OPENROUTER_VISION_MODEL`, `GROQ_MODEL` ইত্যাদি env দিয়ে বদলানো যায়।
 
 - কোটা শেষ হলে পরবর্তী প্রদানকারীতে স্বয়ংক্রিয় সুইচ
 - সকল প্রদানকারী ব্যর্থ হলে **অফলাইন গ্রেসফুল ডিগ্রেডেশন** সক্রিয়
@@ -57,7 +61,7 @@ src/
 ├── app/
 │   ├── page.tsx              # হোম পেজ (হিরো, নিউজ টিকার, ড্যাশবোর্ড, টুলস)
 │   ├── layout.tsx            # রুট লেআউট, OG/Twitter মেটাডেটা, PWA ম্যানিফেস্ট
-│   ├── analyzer/             # CABI রোগ নির্ণয় পেজ
+│   ├── analyzer/             # CABI রোগ নির্ণয় পেজ (৫ ধাপ, ছবি ডাউনস্কেল সহ)
 │   ├── chat/                 # মাল্টিমোডাল AI চ্যাট পেজ (ছবি/PDF/ডক আপলোড)
 │   ├── dashboard/            # AI ব্যবহার ড্যাশবোর্ড
 │   ├── learn/                # কৃষি শিখন কেন্দ্র
@@ -73,6 +77,8 @@ src/
 │   │   ├── crop-prices/      # ফসল মূল্য API
 │   │   ├── smart-decision/   # স্মার্ট সিদ্ধান্ত API
 │   │   └── dashboard/        # ড্যাশবোর্ড স্ট্যাটাস ও ব্যবহার API
+│   ├── profile/              # প্রোফাইল ও PWA পুশ সেটিংস
+│   ├── weather-intelligence/ # KWI ড্যাশবোর্ড
 │   └── tools/
 │       ├── soil/             # AEZ মাটি বিশ্লেষক
 │       ├── crop-library/     # ফসল তথ্যভাণ্ডার
@@ -104,7 +110,14 @@ src/
 │   ├── LocationContext.tsx    # অ্যাপ-ওয়াইড GPS প্রদানকারী
 │   └── LanguageContext.tsx    # বাংলা/ইংরেজি ভাষা প্রদানকারী
 └── lib/
-    ├── ai-client.ts             # কোটা-সচেতন AI ক্লায়েন্ট (Gemini 3.5 → OpenRouter → Groq → Offline)
+    ├── ai-models.ts             # মডেল আইডি ও টাইমআউটের একক উৎস
+    ├── ai-client.ts             # কোটা-সচেতন AI ক্লায়েন্ট (Gemini → OpenRouter → Groq → Gateway → Offline)
+    ├── hybrid-analysis.ts       # Gemini + OpenRouter প্যারালাল কনসেনসাস, Groq টাইব্রেকার
+    ├── image.ts                 # আপলোড সীমা, ব্রাউজার-সাইড ডাউনস্কেল, সার্ভার-সাইড ভ্যালিডেশন
+    ├── safe-url.ts              # ফিড-লিংক স্কিম ভ্যালিডেশন (javascript:/data: ব্লক)
+    ├── html-sanitize.ts         # Leaflet HTML সিঙ্কের জন্য এস্কেপিং
+    ├── rate-limit.ts            # AI এন্ডপয়েন্টের per-user/per-IP সীমা
+    ├── require-auth.ts          # সেশন + অপারেটর গার্ড (/api/dashboard/*)
     ├── openrouter.ts            # ওর্কেস্ট্রেটর — টাস্ক রাউটিং, প্রদানকারী ফলব্যাক
     ├── supabase/
     │   ├── server.ts            # Supabase সার্ভার ক্লায়েন্ট
@@ -118,20 +131,36 @@ src/
     ├── cropCalendar.ts       # ফসল মৌসুম ক্যালেন্ডার
     ├── cropDiseases.ts       # রোগ ডেটাবেস
     ├── cropPriceService.ts   # ফসল মূল্য সেবা
+    ├── turso.ts              # Turso (LibSQL) সংরক্ষণ — নির্ণয়/ফিডব্যাক/চ্যাট
+    ├── geofence.ts           # জমির প্লট (geo-fence) জ্যামিতি ও ভ্যালিডেশন
+    ├── push.ts               # Web Push প্রেরণ (bounded concurrency)
     └── weatherService.ts     # আবহাওয়া সেবা
+
+`src/lib/kwi/` — Krishi Weather Intelligence ইঞ্জিন (risk, disease, pest,
+recommendation, calendar, explanation) এবং `src/hooks/` — `use-kwi`,
+`use-pull-to-refresh`, `use-speech-input`।
 ```
 
 ## শুরু করুন
 
 ```bash
 # ইনস্টল
-bun install
+npm ci          # অথবা প্রথমবার: npm install
 
 # ডেভেলপমেন্ট
-bun dev
+npm run dev
 
-# প্রোডাকশন বিল্ড
-bun run build
+# যাচাই (typecheck → lint → test → build)
+npm run verify
+```
+
+### টেস্ট
+
+```bash
+npm test               # Vitest ইউনিট টেস্ট (CORS, URL সুরক্ষা, geofence, consensus, news extractor)
+npm run test:news      # Python extractor-এর রেফারেন্স টেস্ট
+npm run typecheck      # tsc --noEmit
+npm run lint           # eslint
 ```
 
 ## ডিপ্লয়মেন্ট
@@ -146,10 +175,12 @@ bun run build
 
 | ওয়ার্কফ্লো | ফাইল | যাচাই |
 | ----------- | ---- | ----- |
-| KrishiAI — Validate | `.github/workflows/validate.yml` | `bun install --frozen-lockfile` → lint → build |
+| KrishiAI — Validate | `.github/workflows/validate.yml` | `npm ci` → `typecheck` → `lint` → `test` → `test:news` → `build` |
 | KrishiAI — Branding Check | `.github/workflows/branding-check.yml` | ব্র্যান্ডিং ফাইল, মেটা ট্যাগ, ম্যানিফেস্ট, build |
 
 ট্রিগার ব্রাঞ্চ: `main`, `production`, `production-v2`, `v3.0.0`, `v4.0`
+
+> Lint আর `continue-on-error` নয় — ওয়ার্নিং জমলে CI আগে যেমন চুপচাপ পাস করত, এখন আর পাস করবে না (error হলে)।
 
 ## এনভায়রনমেন্ট ভেরিয়েবল
 
@@ -157,12 +188,37 @@ bun run build
 | ----------- | --------- | --------- |
 | `NEXT_PUBLIC_SUPABASE_URL` | হ্যাঁ | Supabase প্রজেক্ট URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | হ্যাঁ | Supabase অ্যানন কী |
-| `GEMINI_API_KEY` | ঐচ্ছিক | Google Gemini 3.5 Flash (প্রাথমিক প্রদানকারী) |
-| `OPENROUTER_API_KEY` | ঐচ্ছিক | OpenRouter — Qwen-VL-72B ফ্রি মডেল (ভিশন ফলব্যাক) |
-| `GROQ_API_KEY` | ঐচ্ছিক | Groq — Llama 3.2 Vision (টেক্সট ফলব্যাক, টাইব্রেকার) |
+| `SUPABASE_SERVICE_ROLE_KEY` | ঐচ্ছিক | সার্ভার-অনলি; `/api/v1/*`, `/api/push/*`, cron |
+| `GEMINI_API_KEY` | ঐচ্ছিক | Google Gemini (প্রাথমিক প্রদানকারী) |
+| `OPENROUTER_API_KEY` | ঐচ্ছিক | OpenRouter — ভিশন/টেক্সট ফলব্যাক |
+| `GROQ_API_KEY` | ঐচ্ছিক | Groq — টেক্সট ফলব্যাক ও টাইব্রেকার |
+| `KRISHI_GATEWAY_TOKEN` | ঐচ্ছিক | api.krishiai.live গেটওয়ে (শেষ ফলব্যাক, শুধু chat) |
+| `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` | ঐচ্ছিক | নির্ণয়/ফিডব্যাক/চ্যাট ইতিহাস সংরক্ষণ |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | ঐচ্ছিক | Web Push |
+| `CRON_SECRET` | ঐচ্ছিক | `/api/push/send` cron সুরক্ষা |
+| `OPERATOR_EMAILS` | প্রোডাকশনে হ্যাঁ | `/api/dashboard/*` ও `?refresh=true` অপারেটর গেট |
+| `CORS_ALLOWED_ORIGINS` / `DEV_ALLOWED_ORIGINS` | ঐচ্ছিক | অতিরিক্ত CORS/ডেভ অরিজিন |
+| `GEMINI_MODEL` / `OPENROUTER_*_MODEL` / `GROQ_MODEL` | ঐচ্ছিক | মডেল আইডি ওভাররাইড |
+
+> **ডাটাবেস সেটআপ:** `src/lib/supabase/schema.sql` Supabase SQL এডিটরে চালান। ফাইলটি
+> পুনরায় চালানো নিরাপদ (idempotent) এবং এতে RLS, কোটা লিমিট ও নতুন ইউজারের
+> `profiles` রো তৈরির ট্রিগার আছে। Turso স্কিমা অ্যাপ নিজেই প্রথম রিকোয়েস্টে তৈরি করে।
 
 > প্রাথমিক AI প্রদানকারী **Gemini 3.5 Flash**। কোটা শেষ হলে → **OpenRouter** (ফ্রি Qwen-VL মডেল) → **Groq** (Llama Vision) → **অফলাইন ফলব্যাক**। সকল তিনটি প্রদানকারী বিনামূল্যের টায়ার ব্যবহার করে।
 
+## আরও ডকুমেন্টেশন
+
+- [`docs/API.md`](docs/API.md) — শেয়ার্ড `/api/v1/*` কনট্রাক্ট ও অন্যান্য এন্ডপয়েন্ট
+- [`SECURITY.md`](SECURITY.md) — দুর্বলতা রিপোর্ট করার প্রক্রিয়া ও সিকিউরিটি নোট
+- `src/lib/supabase/schema.sql` — ডাটাবেস স্কিমা, RLS পলিসি, কোটা লিমিট
+
+## অবদান
+
+1. `npm ci` → `npm run dev`
+2. পিআর খোলার আগে `npm run verify` (typecheck + lint + test + build) পাস করতে হবে
+3. `src/lib/cors.ts`, `src/lib/safe-url.ts`, `src/lib/html-sanitize.ts` — এই ইউটিলিটিগুলো
+   এড়িয়ে নতুন লোকাল কপি তৈরি করবেন না
+
 ## লাইসেন্স
 
-MIT
+MIT — দেখুন [`LICENSE`](LICENSE)

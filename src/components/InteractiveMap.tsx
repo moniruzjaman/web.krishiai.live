@@ -22,7 +22,6 @@ import {
   formatAreaBn,
   GEO_FENCE_TYPE_META,
   type GeoFence,
-  type GeoFenceType,
 } from "@/lib/geofence";
 
 interface MapProps {

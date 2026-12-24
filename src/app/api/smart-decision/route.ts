@@ -12,9 +12,6 @@ import { corsHeaders, corsNextResponse } from "@/lib/cors";
 import { CROP_CALENDAR } from "@/lib/cropCalendar";
 import { simulateCurrentPrice, compareCropProfitability } from "@/lib/cropPriceService";
 import {
-  CROP_TEMP_RANGES,
-  CROP_WATER_NEEDS,
-  BD_CLIMATE_AVERAGES,
   scoreCropWeatherSuitability,
   forecastDiseasePressure,
   estimateIrrigationNeed,
@@ -210,7 +207,8 @@ export async function GET(request: NextRequest) {
         "Cache-Control": "public, s-maxage=300, stale-while-revalidate=300",
       },
     });
-  } catch (error) {
+  } catch (err) {
+    console.error("[smart-decision] analysis failed:", err instanceof Error ? err.message : err);
     return corsNextResponse(
       {
         ok: false,

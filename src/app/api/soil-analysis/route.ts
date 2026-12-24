@@ -12,6 +12,7 @@
 
 import { NextRequest } from "next/server";
 import { corsHeaders, corsNextResponse } from "@/lib/cors";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 // ── AEZ Data ──────────────────────────────────────────────────────────────────
 const AEZ_ZONES = [
@@ -74,6 +75,13 @@ export async function OPTIONS(request: NextRequest) {
 // ── GET: AEZ Zone Analysis ────────────────────────────────────────────────────
 export async function GET(request: NextRequest) {
   const origin = request.headers.get("origin");
+  const limit = await checkRateLimit(request, "soil_analysis", 20, 10 * 60 * 1000);
+  if (!limit.ok) {
+    return corsNextResponse(
+      { ok: false, error: "অনুরোধের সীমা অতিক্রম করেছে। কিছুক্ষণ পর আবার চেষ্টা করুন।" },
+      { status: 429, origin, headers: { "Retry-After": String(limit.retryAfterSec) } }
+    );
+  }
   const aezId = request.nextUrl.searchParams.get("aezId");
   if (!aezId) {
     return corsNextResponse(
@@ -187,6 +195,13 @@ export async function GET(request: NextRequest) {
 // ── POST: Soil Sample Analysis ────────────────────────────────────────────────
 export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");
+  const limit = await checkRateLimit(request, "soil_analysis", 20, 10 * 60 * 1000);
+  if (!limit.ok) {
+    return corsNextResponse(
+      { ok: false, error: "অনুরোধের সীমা অতিক্রম করেছে। কিছুক্ষণ পর আবার চেষ্টা করুন।" },
+      { status: 429, origin, headers: { "Retry-After": String(limit.retryAfterSec) } }
+    );
+  }
   try {
     const body = await request.json();
     const { sand, silt, clay, organicMatter, aezId } = body;

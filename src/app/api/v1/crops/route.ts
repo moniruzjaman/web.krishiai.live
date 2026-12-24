@@ -13,9 +13,12 @@
  * GET /api/v1/crops?category=Grains       → list crops in a category
  *                                            (generates + persists on first call)
  * GET /api/v1/crops?category=Grains&refresh=true
- *                                          → force AI regeneration (admin use)
+ *                                          → force AI regeneration
+ *                                            (requires an operator session,
+ *                                             see requireOperator)
  *
- * No auth required — this is intentionally public, read-heavy platform data.
+ * Reads are public — this is intentionally open, read-heavy platform data.
+ * Regeneration spends provider quota, so it is operator-gated and rate-limited.
  * CORS is open to any *.krishiai.live origin (see src/lib/cors.ts) and to
  * native app fetches (unaffected by CORS entirely).
  */
@@ -23,6 +26,8 @@
 import { NextRequest } from "next/server";
 import { corsNextResponse, handleOptions } from "@/lib/cors";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
+import { requireOperator } from "@/lib/require-auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const API_VERSION = "1.0.0";
 
@@ -64,6 +69,24 @@ export async function GET(req: NextRequest) {
   const rawCategory = searchParams.get("category");
   const forceRefresh = searchParams.get("refresh") === "true";
 
+  // Regeneration is the only write/cost path here; everything else is a DB read.
+  if (forceRefresh) {
+    const access = await requireOperator(req);
+    if (!access.ok) {
+      return corsNextResponse(
+        { ok: false, version: API_VERSION, error: access.status === 403 ? "Forbidden" : "Unauthorized" },
+        { status: access.status, origin }
+      );
+    }
+    const limit = await checkRateLimit(req, "crops_refresh", 5, 10 * 60 * 1000);
+    if (!limit.ok) {
+      return corsNextResponse(
+        { ok: false, version: API_VERSION, error: "Too many refresh requests", retry_after: limit.retryAfterSec },
+        { status: 429, origin, headers: { "Retry-After": String(limit.retryAfterSec) } }
+      );
+    }
+  }
+
   let supabase;
   try {
     supabase = serviceClient();
@@ -83,7 +106,8 @@ export async function GET(req: NextRequest) {
       .returns<CategoryRow[]>();
 
     if (error) {
-      return corsNextResponse({ ok: false, version: API_VERSION, error: error.message }, { status: 500, origin });
+      console.error("[v1/crops] query failed:", error.message);
+      return corsNextResponse({ ok: false, version: API_VERSION, error: "Database error" }, { status: 500, origin });
     }
 
     return corsNextResponse(
@@ -120,7 +144,8 @@ export async function GET(req: NextRequest) {
       .returns<CropRow[]>();
 
     if (cropsError) {
-      return corsNextResponse({ ok: false, version: API_VERSION, error: cropsError.message }, { status: 500, origin });
+      console.error("[v1/crops] crop query failed:", cropsError.message);
+      return corsNextResponse({ ok: false, version: API_VERSION, error: "Database error" }, { status: 500, origin });
     }
 
     if (existingCrops && existingCrops.length > 0) {
@@ -170,6 +195,7 @@ Respond with ONLY the JSON array, no markdown fences, no commentary.`;
       .returns<CropRow[]>();
 
     if (insertError) {
+      console.error("[v1/crops] persistence failed:", insertError.message);
       // Generation succeeded but persistence failed — still return the data,
       // just flag that it wasn't saved (next request will retry generation).
       return corsNextResponse(
@@ -179,7 +205,6 @@ Respond with ONLY the JSON array, no markdown fences, no commentary.`;
           category: category.name,
           crops: rowsToInsert,
           source: "ai_generated_unpersisted",
-          warning: insertError.message,
         },
         { origin }
       );

@@ -41,10 +41,14 @@ export async function POST(req: NextRequest) {
     // no body — fine, scan all active alerts
   }
 
+  // Expired alerts must never be pushed: sending yesterday's flood warning is
+  // worse than sending nothing.
+  const nowIso = new Date().toISOString();
   let query = supabase
     .from("crop_alerts")
-    .select("id, region, title_bn, body_bn, alert_type")
-    .eq("active", true);
+    .select("id, region, title_bn, body_bn, alert_type, expires_at")
+    .eq("active", true)
+    .or(`expires_at.is.null,expires_at.gt.${nowIso}`);
   if (alertId) query = query.eq("id", alertId);
 
   const { data: alerts, error } = await query;
@@ -56,6 +60,7 @@ export async function POST(req: NextRequest) {
   }
 
   let totalSent = 0;
+  let totalPruned = 0;
   for (const alert of alerts) {
     const result = await sendPushToRegion(
       {
@@ -67,7 +72,11 @@ export async function POST(req: NextRequest) {
       alert.region
     );
     totalSent += result.sent;
+    totalPruned += result.pruned;
   }
 
-  return corsNextResponse({ ok: true, sent: totalSent, alerts: alerts.length }, { origin });
+  return corsNextResponse(
+    { ok: true, sent: totalSent, pruned: totalPruned, alerts: alerts.length },
+    { origin }
+  );
 }

@@ -15,6 +15,7 @@
 
 import React, { useState, useRef, useCallback } from "react";
 import { shareNative, getWhatsAppUrl, isNativeShareSupported } from "@/lib/share";
+import { MAX_UPLOAD_BYTES, downscaleImageFile } from "@/lib/image";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 interface GateResult {
@@ -485,7 +486,7 @@ export default function CABIDiagnosisPage() {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
+    if (file.size > MAX_UPLOAD_BYTES) {
       setError("ছবি অত্যন্ত বড়। সর্বোচ্চ ১০ মেগাবাইটের ছবি আপলোড করুন।");
       return;
     }
@@ -493,11 +494,11 @@ export default function CABIDiagnosisPage() {
       setError("শুধুমাত্র ছবি ফাইল আপলোড করুন।");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      setSelectedImage(ev.target?.result as string);
-    };
-    reader.readAsDataURL(file);
+    // Downscale in the browser: posting a raw phone photo produced an oversize
+    // payload that the API used to truncate (corrupting the image).
+    void downscaleImageFile(file)
+      .then((dataUrl) => setSelectedImage(dataUrl))
+      .catch(() => setError("ছবিটি প্রক্রিয়া করা যায়নি। অন্য ছবি চেষ্টা করুন।"));
     e.target.value = "";
   };
 

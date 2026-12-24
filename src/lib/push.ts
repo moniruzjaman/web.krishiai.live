@@ -72,26 +72,33 @@ export async function sendPushToRegion(payload: PushPayload, region?: string) {
   let sent = 0;
   const pruneIds: string[] = [];
 
-  await Promise.all(
-    subs.map(async (sub) => {
-      try {
-        await webpush.sendNotification(
-          {
-            endpoint: sub.endpoint,
-            keys: { p256dh: sub.p256dh, auth: sub.auth },
-          },
-          JSON.stringify(payload)
-        );
-        sent += 1;
-      } catch (err: unknown) {
-        const statusCode = (err as { statusCode?: number })?.statusCode;
-        if (statusCode === 404 || statusCode === 410) {
-          pruneIds.push(sub.id);
+  // Bounded concurrency: `Promise.all` over every subscription in a region
+  // stalled the cron run on one slow push service.
+  const CONCURRENCY = 20;
+  for (let i = 0; i < subs.length; i += CONCURRENCY) {
+    const batch = subs.slice(i, i + CONCURRENCY);
+    await Promise.all(
+      batch.map(async (sub) => {
+        try {
+          await webpush.sendNotification(
+            {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.p256dh, auth: sub.auth },
+            },
+            JSON.stringify(payload),
+            { timeout: 5000 }
+          );
+          sent += 1;
+        } catch (err: unknown) {
+          const statusCode = (err as { statusCode?: number })?.statusCode;
+          if (statusCode === 404 || statusCode === 410) {
+            pruneIds.push(sub.id);
+          }
+          // Other errors (network blips, quota) are left for the next scheduled send.
         }
-        // Other errors (network blips, quota) are left for the next scheduled send.
-      }
-    })
-  );
+      })
+    );
+  }
 
   if (pruneIds.length > 0) {
     await supabase.from("push_subscriptions").delete().in("id", pruneIds);

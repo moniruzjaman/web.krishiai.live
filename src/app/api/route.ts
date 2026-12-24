@@ -5,23 +5,13 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-
-// ── CORS ────────────────────────────────────────────────────────────────────
-function corsHeaders(origin: string | null) {
-  const allowed = !origin || origin.includes("localhost") || origin.includes("127.0.0.1") ||
-    ["https://krishiai.live", "https://www.krishiai.live", "https://web.krishiai.live"].includes(origin || "");
-  return {
-    "Access-Control-Allow-Origin": allowed ? (origin || "*") : "*",
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
-  };
-}
+// Single source of truth for CORS — the local copy here used substring matching
+// on "localhost", which is bypassable ("https://evil.com/?x=localhost").
+import { corsHeaders, handleOptions } from "@/lib/cors";
+import { APP_VERSION } from "@/lib/version";
 
 export async function OPTIONS(request: NextRequest) {
-  return new NextResponse(null, {
-    status: 204,
-    headers: corsHeaders(request.headers.get("origin")),
-  });
+  return handleOptions(request.headers.get("origin"), ["GET"]);
 }
 
 export async function GET(request: NextRequest) {
@@ -30,7 +20,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     service: "KrishiAI API",
-    version: "3.1.0",
+    version: APP_VERSION,
     description: "বাংলাদেশের কৃষকদের জন্য AI-চালিত কৃষি প্ল্যাটফর্ম",
      endpoints: {
        "/api/weather": "আবহাওয়া তথ্য — Open-Meteo (hourly, daily, agri indices, alerts)",

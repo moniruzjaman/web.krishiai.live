@@ -8,11 +8,16 @@
 
 import { NextRequest } from "next/server";
 import { corsHeaders, corsNextResponse } from "@/lib/cors";
+import { sanitizeLink } from "@/lib/safe-url";
 import {
   collectNewspaperNews,
   isAgriHeadline,
   type NewspaperNewsItem,
 } from "@/lib/bdNewspaperNews";
+
+// Several newspaper/gov fetches abort at 10-12s and run in parallel, so the
+// default function budget was too small for a cold scrape.
+export const maxDuration = 30;
 
 // ── Types ────────────────────────────────────────────────────────────────────
 interface NewsItem {
@@ -311,7 +316,7 @@ async function fetchGovRSSFeeds(): Promise<NewsItem[]> {
           .filter((it) => isAgri(it.title) && isRecent(it.pubDate))
           .map((it) => ({
             title: it.title,
-            link: it.link,
+            link: sanitizeLink(it.link),
             pubDate: it.pubDate,
             source: feed.source,
             color: feed.color,
@@ -397,7 +402,7 @@ async function fetchIntlRSSFeeds(): Promise<NewsItem[]> {
           .slice(0, 5)
           .map((it) => ({
             title: it.title,
-            link: it.link,
+            link: sanitizeLink(it.link),
             pubDate: it.pubDate,
             source: feed.source,
             color: feed.color,
@@ -886,7 +891,7 @@ ${headlineList ? `আজকের সংবাদ:\n${headlineList}\n\n` : ""}�
       for (let i = startIdx + 1; i < lines.length; i++) {
         if (knownLabels.some((lbl) => lines[i].startsWith(lbl))) break;
         // Stop at bullet/todo items — they go into todos array
-        if (/^[•·\-১২৩৪৫৬৭৮৯০][\.\)]\s/.test(lines[i])) break;
+        if (/^[•·\-১২৩৪৫৬৭৮৯০][.)]\s/.test(lines[i])) break;
         content += " " + lines[i];
       }
       // Strip surrounding quotes from the content
@@ -900,10 +905,10 @@ ${headlineList ? `আজকের সংবাদ:\n${headlineList}\n\n` : ""}�
           l.startsWith("•") ||
           l.startsWith("·") ||
           l.startsWith("-") ||
-          l.match(/^[১২৩৪৫৬৭৮৯০][\.\)]/)
+          l.match(/^[১২৩৪৫৬৭৮৯০][.)]/)
       )
       .slice(0, 3)
-      .map((l) => l.replace(/^[•·\-১২৩৪৫৬৭৮৯০][\.\)]\s*/, "").trim())
+      .map((l) => l.replace(/^[•·\-১২৩৪৫৬৭৮৯০][.)]\s*/, "").trim())
       .filter((l) => l.length > 0);
 
     const title = getSection("শিরোনাম:") || `${ctx.season} — আজকের কৃষি বুলেটিন`;
@@ -918,7 +923,7 @@ ${headlineList ? `আজকের সংবাদ:\n${headlineList}\n\n` : ""}�
       season: ctx.season,
       dateStr: ctx.dateStr,
     };
-  } catch (e) {
+  } catch {
     // AI bulletin generation failed, return null for graceful fallback
     return null;
   }

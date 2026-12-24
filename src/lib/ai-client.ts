@@ -10,16 +10,33 @@
  * before offline text, scoped to 'chat' only (see callKrishiGateway below).
  */
 
+import {
+  AI_REQUEST_TIMEOUT_MS,
+  GEMINI_MODEL,
+  GROQ_MODEL,
+  OPENROUTER_CHAT_MODEL,
+  timeoutSignal,
+} from './ai-models'
+
 export interface AIMessage {
   role: 'system' | 'user' | 'assistant'
   content: string
 }
+
+/** Canonical provider keys — used for telemetry, routing and dashboard health. */
+export type ProviderKey = 'gemini' | 'openrouter' | 'groq' | 'gateway'
 
 export interface AICallOptions {
   temperature?: number
   maxTokens?: number
   feature: string // 'chat' | 'diagnose' | 'soil_analysis' | 'crop_database' | 'news_bulletin'
   userId?: string
+  /**
+   * Restrict which providers may be attempted, in order. Lets the orchestrator
+   * (src/lib/openrouter.ts) actually honour its task→provider routing instead
+   * of always running the same fixed waterfall.
+   */
+  providers?: ProviderKey[]
 }
 
 /**
@@ -52,7 +69,10 @@ export function withStructuredOutputDiscipline(
 
 export interface AIResponse {
   text: string
+  /** Human-facing badge text, e.g. "Gemini". */
   provider: string
+  /** Canonical provider key for telemetry/routing ("offline" | "quota-exceeded" possible). */
+  providerKey: ProviderKey | 'offline' | 'quota-exceeded'
   model: string
   tokensUsed: number
   quotaRemaining: number
@@ -76,10 +96,12 @@ async function callGemini(messages: AIMessage[], options: AICallOptions): Promis
     // Key goes in the x-goog-api-key header — URL query strings leak into
     // access logs, proxies and error messages.
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
       {
         method: 'POST',
         headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
+        // Abortable: without this a hung provider burned the whole route budget.
+        signal: timeoutSignal(AI_REQUEST_TIMEOUT_MS),
         body: JSON.stringify({
           contents,
           systemInstruction: systemMsg ? { parts: [{ text: systemMsg.content }] } : undefined,
@@ -104,7 +126,8 @@ async function callGemini(messages: AIMessage[], options: AICallOptions): Promis
     return {
       text,
       provider: 'Gemini',
-      model: 'gemini-3.5-flash',
+      providerKey: 'gemini',
+      model: GEMINI_MODEL,
       tokensUsed: data?.usageMetadata?.totalTokenCount || 0,
       quotaRemaining: 0 // filled by caller
     }
@@ -127,8 +150,9 @@ async function callOpenRouter(messages: AIMessage[], options: AICallOptions): Pr
         'HTTP-Referer': 'https://web.krishiai.live',
         'X-Title': 'KrishiAI'
       },
+      signal: timeoutSignal(AI_REQUEST_TIMEOUT_MS),
       body: JSON.stringify({
-        model: 'google/gemini-3.5-flash-preview-05-20',
+        model: OPENROUTER_CHAT_MODEL,
         messages,
         temperature: options.temperature ?? 0.7,
         max_tokens: options.maxTokens ?? 1024
@@ -148,7 +172,8 @@ async function callOpenRouter(messages: AIMessage[], options: AICallOptions): Pr
     return {
       text,
       provider: 'OpenRouter',
-      model: 'google/gemini-3.5-flash-preview-05-20',
+      providerKey: 'openrouter',
+      model: OPENROUTER_CHAT_MODEL,
       tokensUsed: data?.usage?.total_tokens || 0,
       quotaRemaining: 0
     }
@@ -169,8 +194,9 @@ async function callGroq(messages: AIMessage[], options: AICallOptions): Promise<
         'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json'
       },
+      signal: timeoutSignal(AI_REQUEST_TIMEOUT_MS),
       body: JSON.stringify({
-        model: 'llama-3.1-8b-instant',
+        model: GROQ_MODEL,
         messages,
         temperature: options.temperature ?? 0.7,
         max_tokens: options.maxTokens ?? 1024
@@ -190,7 +216,8 @@ async function callGroq(messages: AIMessage[], options: AICallOptions): Promise<
     return {
       text,
       provider: 'Groq',
-      model: 'llama-3.1-8b-instant',
+      providerKey: 'groq',
+      model: GROQ_MODEL,
       tokensUsed: data?.usage?.total_tokens || 0,
       quotaRemaining: 0
     }
@@ -244,6 +271,7 @@ async function callKrishiGateway(messages: AIMessage[], options: AICallOptions):
     return {
       text,
       provider: 'KrishiGateway',
+      providerKey: 'gateway',
       model: `gateway:${data?.model ?? 'unknown'}`,
       tokensUsed: 0,
       quotaRemaining: 0
@@ -256,20 +284,38 @@ async function callKrishiGateway(messages: AIMessage[], options: AICallOptions):
 
 // ── Main AI Call with Quota + Fallback ───────────────────────────────────────
 
+const PROVIDER_IMPLS: Record<ProviderKey, (m: AIMessage[], o: AICallOptions) => Promise<AIResponse | null>> = {
+  gemini: callGemini,
+  openrouter: callOpenRouter,
+  groq: callGroq,
+  gateway: callKrishiGateway,
+}
+
+/** Default waterfall: Gemini → OpenRouter → Groq → KrishiGateway (chat only). */
+function defaultChain(feature: string): ProviderKey[] {
+  return feature === 'chat'
+    ? ['gemini', 'openrouter', 'groq', 'gateway']
+    : ['gemini', 'openrouter', 'groq']
+}
+
 export async function callAI(
   messages: AIMessage[],
   options: AICallOptions
 ): Promise<AIResponse> {
   // Check quota — wrap in try/catch to prevent Supabase errors from crashing
-  let quotaResult = { allowed: true as boolean, status: { used: 0, dailyLimit: 10, monthlyLimit: 100, remaining: 10, isExceeded: false } }
+  let quotaResult: { allowed: boolean; status: { used: number; dailyLimit: number; monthlyLimit: number; remaining: number; isExceeded: boolean } } = {
+    allowed: true,
+    status: { used: 0, dailyLimit: 10, monthlyLimit: 100, remaining: 10, isExceeded: false },
+  }
   try {
-    const { checkQuota, logUsage } = await import('./supabase/quota')
+    const { checkQuota } = await import('./supabase/quota')
     quotaResult = await checkQuota(options.feature, options.userId)
-    
+
     if (!quotaResult.allowed) {
       return {
         text: `আপনার দৈনিক কোটা শেষ হয়ে গেছে (${quotaResult.status.used}/${quotaResult.status.dailyLimit})। আগামীকাল আবার চেষ্টা করুন।`,
         provider: 'quota-exceeded',
+        providerKey: 'quota-exceeded',
         model: 'none',
         tokensUsed: 0,
         quotaRemaining: 0
@@ -279,20 +325,19 @@ export async function callAI(
     console.warn('[ai] Quota check failed, allowing request:', e)
   }
 
-  // Provider waterfall: Gemini → OpenRouter → Groq → KrishiGateway (chat only) → Offline
-  const providers = options.feature === 'chat'
-    ? [callGemini, callOpenRouter, callGroq, callKrishiGateway]
-    : [callGemini, callOpenRouter, callGroq]
+  // Honour the caller's routing (orchestrator) but never attempt an unknown key.
+  const requested = options.providers?.filter((key) => key in PROVIDER_IMPLS)
+  const chain = requested && requested.length > 0 ? requested : defaultChain(options.feature)
 
-  for (const provider of providers) {
-    const result = await provider(messages, options)
+  for (const key of chain) {
+    const result = await PROVIDER_IMPLS[key](messages, options)
     if (result) {
-      // Log successful usage — best effort
+      // Log successful usage — best effort, errors are reported by logUsage itself.
       try {
         const { logUsage } = await import('./supabase/quota')
         await logUsage(options.feature, result.provider, result.model, result.tokensUsed, options.userId)
       } catch { /* ignore quota logging errors */ }
-      result.quotaRemaining = quotaResult.status.remaining - 1
+      result.quotaRemaining = Math.max(0, quotaResult.status.remaining - 1)
       return result
     }
   }
@@ -301,6 +346,7 @@ export async function callAI(
   return {
     text: getOfflineFallback(options.feature, messages),
     provider: 'offline',
+    providerKey: 'offline',
     model: 'none',
     tokensUsed: 0,
     quotaRemaining: quotaResult.status.remaining

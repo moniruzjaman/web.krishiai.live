@@ -1,8 +1,19 @@
 #!/usr/bin/env python3
-"""Extract daily Bangladesh agriculture news from newspaper HTML/XML.
-
-No third-party news APIs. Direct HTTP GET of publisher pages and publisher XML.
 """
+REFERENCE IMPLEMENTATION — not imported by the application.
+
+The production extractor is `src/lib/bdNewspaperNews.ts` (TypeScript), which is
+what /api/news calls. This Python module mirrors it because it is easier to
+experiment with new publishers/patterns here first, and because
+`scripts/test_bd_agri_news_extractor.py` runs it as a CI fixture without a JS
+toolchain.
+
+If you change extraction logic, change the TypeScript module too — one of the
+tests asserts the keyword lists stay identical. The long-term plan is to port
+the 8 tests to Vitest (`src/lib/bdNewspaperNews.test.ts` already covers link
+validation and the parsers) and delete this copy.
+"""
+
 
 from __future__ import annotations
 

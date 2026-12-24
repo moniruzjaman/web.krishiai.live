@@ -2,12 +2,17 @@
  * KrishiAI — Service Worker for PWA Offline Support
  *
  * Strategy: Cache-first for static assets, Network-first for API calls
- * Version: 4.0.1
+ *
+ * Bump SW_VERSION on every release that changes cached HTML/JS: the fetch
+ * handlers are cache-first, so an unchanged version keeps serving the previous
+ * build's assets. Keep it in sync with package.json `version`.
  */
 
-const CACHE_NAME = 'krishi-v4.1.0';
-const STATIC_CACHE = 'krishi-static-v4.1.0';
-const DYNAMIC_CACHE = 'krishi-dynamic-v4.1.0';
+const SW_VERSION = '4.1.0';
+const STATIC_CACHE = `krishi-static-v${SW_VERSION}`;
+const DYNAMIC_CACHE = `krishi-dynamic-v${SW_VERSION}`;
+/** Upper bound on dynamic cache entries so storage cannot grow unbounded. */
+const MAX_DYNAMIC_ENTRIES = 80;
 
 // Static assets to pre-cache on install
 const PRE_CACHE_URLS = [
@@ -61,7 +66,7 @@ self.addEventListener('fetch', (event) => {
 
   // API routes — Network-first with cache fallback
   if (url.pathname.startsWith('/api/')) {
-    event.respondWith(networkFirst(request, DYNAMIC_CACHE, 300)); // 5 min stale
+    event.respondWith(networkFirst(request, DYNAMIC_CACHE));
     return;
   }
 
@@ -86,12 +91,12 @@ self.addEventListener('fetch', (event) => {
 
   // HTML pages — Network-first with offline fallback
   if (request.headers.get('accept')?.includes('text/html')) {
-    event.respondWith(networkFirstWithOfflineFallback(request, DYNAMIC_CACHE, 3600));
+    event.respondWith(networkFirstWithOfflineFallback(request, DYNAMIC_CACHE));
     return;
   }
 
   // Everything else — Network-first with cache fallback
-  event.respondWith(networkFirst(request, DYNAMIC_CACHE, 3600));
+  event.respondWith(networkFirst(request, DYNAMIC_CACHE));
 });
 
 // ── Push Notifications ──────────────────────────────────────────────────────
@@ -154,33 +159,35 @@ async function cacheFirst(request, cacheName) {
   }
 }
 
-async function networkFirst(request, cacheName, maxAgeSeconds = 300) {
+async function trimCache(cacheName, maxEntries) {
+  if (cacheName !== DYNAMIC_CACHE) return;
+  const cache = await caches.open(cacheName);
+  const keys = await cache.keys();
+  const excess = keys.length - maxEntries;
+  for (let i = 0; i < excess; i += 1) {
+    await cache.delete(keys[i]);
+  }
+}
+
+async function networkFirst(request, cacheName) {
   try {
     const response = await fetch(request);
     if (response.ok) {
       const cache = await caches.open(cacheName);
-      cache.put(request, response.clone());
+      await cache.put(request, response.clone());
+      await trimCache(cacheName, MAX_DYNAMIC_ENTRIES);
     }
     return response;
   } catch {
     const cached = await caches.match(request);
     if (cached) {
-      // Check if cache is stale (but still serve it)
-      const dateHeader = cached.headers.get('date');
-      if (dateHeader) {
-        const age = (Date.now() - new Date(dateHeader).getTime()) / 1000;
-        if (age > maxAgeSeconds) {
-          // Stale but usable — add warning header
-          const headers = new Headers(cached.headers);
-          headers.set('X-Cache-Status', 'STALE');
-          return new Response(cached.body, {
-            status: cached.status,
-            statusText: cached.statusText,
-            headers,
-          });
-        }
-      }
-      return cached;
+      const headers = new Headers(cached.headers);
+      headers.set('X-Cache-Status', 'STALE');
+      return new Response(cached.body, {
+        status: cached.status,
+        statusText: cached.statusText,
+        headers,
+      });
     }
     return new Response(JSON.stringify({ ok: false, error: 'অফলাইন — ইন্টারনেট সংযোগ নেই' }), {
       status: 503,
@@ -189,7 +196,7 @@ async function networkFirst(request, cacheName, maxAgeSeconds = 300) {
   }
 }
 
-async function networkFirstWithOfflineFallback(request, cacheName, maxAgeSeconds = 3600) {
+async function networkFirstWithOfflineFallback(request, cacheName) {
   try {
     const response = await fetch(request);
     if (response.ok) {

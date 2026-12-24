@@ -1,13 +1,17 @@
 {
   "name": "krishiai",
-  "version": "1.0.0",
+  "version": "4.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack -p 3000",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test:news": "python3 scripts/test_bd_agri_news_extractor.py"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:news": "python3 scripts/test_bd_agri_news_extractor.py",
+    "verify": "npm run typecheck && npm run lint && npm test && npm run build"
   },
   "dependencies": {
     "@libsql/client": "^0.17.3",
@@ -44,6 +48,11 @@
     "tailwindcss": "^4",
     "tw-animate-css": "^1.3.5",
     "typescript": "^5",
+    "vitest": "^3.2.7",
     "wrangler": "^4.0.0"
-  }
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "packageManager": "npm@10.9.8"
 }

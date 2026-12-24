@@ -217,7 +217,7 @@ export default function MarketWidget() {
 
   useEffect(() => {
     // Initial fetch — calling setState in effect is intentional for data loading
-    void fetchMarket(); // eslint-disable-line react-hooks/set-state-in-effect
+    void fetchMarket();
 
     // Auto-refresh every hour
     const interval = setInterval(fetchMarket, 60 * 60 * 1000);

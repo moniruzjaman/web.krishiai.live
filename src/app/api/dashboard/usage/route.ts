@@ -9,7 +9,7 @@
 import { NextRequest } from 'next/server'
 import { handleOptions, corsNextResponse } from '@/lib/cors'
 import { getOrchestrationStats } from '@/lib/openrouter'
-import { getAuthedUser } from '@/lib/require-auth'
+import { requireOperator } from '@/lib/require-auth'
 
 export async function OPTIONS(request: NextRequest) {
   return handleOptions(request.headers.get('origin'), ['GET'])
@@ -18,12 +18,12 @@ export async function OPTIONS(request: NextRequest) {
 export async function GET(request: NextRequest) {
   const origin = request.headers.get('origin')
 
-  // Auth guard: usage telemetry is operator-only information.
-  const user = await getAuthedUser(request);
-  if (!user) {
+  // Operator guard: telemetry is internal (OPERATOR_EMAILS allowlist).
+  const access = await requireOperator(request);
+  if (!access.ok) {
     return corsNextResponse(
-      { ok: false, error: 'Unauthorized' },
-      { status: 401, origin, methods: ['GET'] }
+      { ok: false, error: access.status === 403 ? "Forbidden" : "Unauthorized" },
+      { status: access.status, origin, methods: ["GET"] }
     );
   }
 

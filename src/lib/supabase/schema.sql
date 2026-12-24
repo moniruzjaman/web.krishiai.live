@@ -11,9 +11,16 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- ── Quota Tiers ──────────────────────────────────────────────────────────────
-CREATE TYPE quota_tier AS ENUM ('free', 'basic', 'pro', 'unlimited');
+-- Guarded so this file can be re-applied (it used to fail on the second run).
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'quota_tier') THEN
+    CREATE TYPE quota_tier AS ENUM ('free', 'basic', 'pro', 'unlimited');
+  END IF;
+END
+$$;
 
-CREATE TABLE profiles (
+CREATE TABLE IF NOT EXISTS profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   display_name TEXT,
   avatar_url TEXT,
@@ -27,7 +34,7 @@ CREATE TABLE profiles (
 );
 
 -- ── Usage Tracking ───────────────────────────────────────────────────────────
-CREATE TABLE usage_logs (
+CREATE TABLE IF NOT EXISTS usage_logs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
   feature TEXT NOT NULL, -- 'chat', 'diagnose', 'soil_analysis', 'crop_database', 'news_bulletin'
@@ -37,11 +44,11 @@ CREATE TABLE usage_logs (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_usage_logs_user_date ON usage_logs(user_id, created_at DESC);
-CREATE INDEX idx_usage_logs_feature ON usage_logs(feature, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_usage_logs_user_date ON usage_logs(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_usage_logs_feature ON usage_logs(feature, created_at DESC);
 
 -- ── Quota Limits per Tier ────────────────────────────────────────────────────
-CREATE TABLE quota_limits (
+CREATE TABLE IF NOT EXISTS quota_limits (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tier quota_tier NOT NULL,
   feature TEXT NOT NULL,
@@ -56,10 +63,11 @@ INSERT INTO quota_limits (tier, feature, daily_limit, monthly_limit) VALUES
   ('free', 'diagnose', 15, 200),
   ('free', 'soil_analysis', 20, 300),
   ('free', 'crop_database', 30, 500),
-  ('free', 'news_bulletin', 50, 1000);
+  ('free', 'news_bulletin', 50, 1000)
+ON CONFLICT (tier, feature) DO NOTHING;
 
 -- ── Chat History ─────────────────────────────────────────────────────────────
-CREATE TABLE chat_messages (
+CREATE TABLE IF NOT EXISTS chat_messages (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
@@ -69,10 +77,10 @@ CREATE TABLE chat_messages (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_chat_messages_user ON chat_messages(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_chat_messages_user ON chat_messages(user_id, created_at DESC);
 
 -- ── Crop Alerts ──────────────────────────────────────────────────────────────
-CREATE TABLE crop_alerts (
+CREATE TABLE IF NOT EXISTS crop_alerts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   region TEXT NOT NULL,
   alert_type TEXT NOT NULL, -- 'weather', 'pest', 'disease', 'market'
@@ -84,10 +92,10 @@ CREATE TABLE crop_alerts (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_crop_alerts_region ON crop_alerts(region, active, expires_at);
+CREATE INDEX IF NOT EXISTS idx_crop_alerts_region ON crop_alerts(region, active, expires_at);
 
 -- ── Push Subscriptions (Web Push, for crop_alerts delivery) ───────────────────
-CREATE TABLE push_subscriptions (
+CREATE TABLE IF NOT EXISTS push_subscriptions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
   endpoint TEXT NOT NULL UNIQUE,
@@ -97,13 +105,13 @@ CREATE TABLE push_subscriptions (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_push_subscriptions_region ON push_subscriptions(region);
+CREATE INDEX IF NOT EXISTS idx_push_subscriptions_region ON push_subscriptions(region);
 
 -- ── Crops (shared, durable — /api/v1/crops platform surface) ──────────────────
 -- Generated once (AI-assisted) then persisted, so every KrishiAI project
 -- (web, mobile, cabi, game) reads the SAME enhanced data instead of each
 -- regenerating its own copy via a per-instance in-memory cache.
-CREATE TABLE crop_categories (
+CREATE TABLE IF NOT EXISTS crop_categories (
   id TEXT PRIMARY KEY, -- e.g. 'grains'
   name TEXT NOT NULL,
   name_bn TEXT NOT NULL,
@@ -111,7 +119,7 @@ CREATE TABLE crop_categories (
   sort_order INT DEFAULT 0
 );
 
-CREATE TABLE crops (
+CREATE TABLE IF NOT EXISTS crops (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   category_id TEXT NOT NULL REFERENCES crop_categories(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
@@ -125,39 +133,91 @@ CREATE TABLE crops (
   UNIQUE (category_id, name)
 );
 
-CREATE INDEX idx_crops_category ON crops(category_id);
+CREATE INDEX IF NOT EXISTS idx_crops_category ON crops(category_id);
 
+DROP TRIGGER IF EXISTS crops_updated_at ON crops;
 CREATE TRIGGER crops_updated_at
   BEFORE UPDATE ON crops
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- ── Profile bootstrap ────────────────────────────────────────────────────────
+-- usage_logs.user_id references profiles(id). Nothing created that row, so every
+-- authenticated usage insert failed the foreign key and quotas could never be
+-- tracked. Every new auth user now gets a profile automatically.
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.profiles (id) VALUES (NEW.id)
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- Backfill profiles for users that signed up before the trigger existed.
+INSERT INTO profiles (id)
+SELECT id FROM auth.users
+ON CONFLICT (id) DO NOTHING;
 
 
 -- ── Row Level Security ───────────────────────────────────────────────────────
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usage_logs ENABLE ROW LEVEL SECURITY;
+-- quota_limits was the one table left without RLS: anyone holding the public
+-- anon key could rewrite their own limits through PostgREST.
+ALTER TABLE quota_limits ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chat_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE crop_alerts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE push_subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE crop_categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE crops ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can read own profile" ON profiles;
 CREATE POLICY "Users can read own profile" ON profiles FOR SELECT USING (auth.uid() = id);
+DROP POLICY IF EXISTS "Users can update own profile" ON profiles;
 CREATE POLICY "Users can update own profile" ON profiles FOR UPDATE USING (auth.uid() = id);
 
+DROP POLICY IF EXISTS "Users can read own usage" ON usage_logs;
 CREATE POLICY "Users can read own usage" ON usage_logs FOR SELECT USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users can insert own usage" ON usage_logs;
 CREATE POLICY "Users can insert own usage" ON usage_logs FOR INSERT WITH CHECK (auth.uid() = user_id);
 
+-- Readable by everyone (the app resolves tier limits client-side too), but
+-- there is deliberately no INSERT/UPDATE/DELETE policy: RLS blocks all writes
+-- from anon/authenticated roles; only service-role can change limits.
+DROP POLICY IF EXISTS "Anyone can read quota limits" ON quota_limits;
+CREATE POLICY "Anyone can read quota limits" ON quota_limits FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Users can read own messages" ON chat_messages;
 CREATE POLICY "Users can read own messages" ON chat_messages FOR SELECT USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users can insert own messages" ON chat_messages;
 CREATE POLICY "Users can insert own messages" ON chat_messages FOR INSERT WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Anyone can read active alerts" ON crop_alerts;
 CREATE POLICY "Anyone can read active alerts" ON crop_alerts FOR SELECT USING (active = TRUE);
 
+DROP POLICY IF EXISTS "Anyone can register a push subscription" ON push_subscriptions;
 CREATE POLICY "Anyone can register a push subscription" ON push_subscriptions
   FOR INSERT WITH CHECK (user_id IS NULL OR auth.uid() = user_id);
+-- Needed for the upsert-by-endpoint used when a device re-subscribes.
+DROP POLICY IF EXISTS "Owners can refresh their push subscription" ON push_subscriptions;
+CREATE POLICY "Owners can refresh their push subscription" ON push_subscriptions
+  FOR UPDATE USING (auth.uid() = user_id OR user_id IS NULL)
+  WITH CHECK (user_id IS NULL OR auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users can view own push subscriptions" ON push_subscriptions;
 CREATE POLICY "Users can view own push subscriptions" ON push_subscriptions
   FOR SELECT USING (auth.uid() = user_id);
+-- Previously `OR user_id IS NULL` let any anon client delete every anonymous
+-- subscription. Anonymous rows are now removed by the service-role
+-- unsubscribe route (endpoint knowledge acts as the capability) or pruned
+-- automatically when the push service reports the endpoint as gone.
+DROP POLICY IF EXISTS "Users can delete own push subscriptions" ON push_subscriptions;
 CREATE POLICY "Users can delete own push subscriptions" ON push_subscriptions
-  FOR DELETE USING (auth.uid() = user_id OR user_id IS NULL);
+  FOR DELETE USING (auth.uid() = user_id);
 
 -- crop_categories / crops: public read (this is the shared /api/v1 platform
 -- data other KrishiAI projects consume) — writes are service-role only

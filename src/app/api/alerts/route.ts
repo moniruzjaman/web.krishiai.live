@@ -12,6 +12,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { corsHeaders, handleOptions } from "@/lib/cors";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -181,26 +182,8 @@ const ALERTS: Alert[] = [
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
 
-const ALLOWED_ORIGINS = [
-  "https://krishiai.live",
-  "https://www.krishiai.live",
-  "https://web.krishiai.live",
-];
-
-function corsHeaders(origin: string | null) {
-  const allowed = !!origin && (origin.includes("localhost") || origin.includes("127.0.0.1") || ALLOWED_ORIGINS.includes(origin));
-  return {
-    "Access-Control-Allow-Origin": allowed ? origin : "https://krishiai.live",
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
-  };
-}
-
 export async function OPTIONS(request: NextRequest) {
-  return new NextResponse(null, {
-    status: 204,
-    headers: corsHeaders(request.headers.get("origin")),
-  });
+  return handleOptions(request.headers.get("origin"), ["GET"]);
 }
 
 // ── GET Handler ────────────────────────────────────────────────────────────────
