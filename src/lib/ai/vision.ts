@@ -42,6 +42,7 @@ import {
   timeoutSignal,
 } from "../ai-models";
 import { guardModel } from "./free-only";
+import { refreshModelCatalog } from "./model-catalog";
 import { generateGeminiContent, type GeminiPart } from "./gemini";
 import {
   claimBudget,
@@ -498,32 +499,120 @@ export function getVisionLadder(): VisionTier[] {
 }
 
 /**
- * Every rung the config *asks* for, before the free-only guard removes any.
+ * Provider model lists discovered at runtime (src/lib/ai/model-catalog.ts).
+ * Absent until the first refresh; until then the curated defaults in
+ * ai-models.ts are used unchanged.
+ */
+let catalogModels: Partial<Record<VisionProvider, string[]>> = {};
+
+/** Apply a catalog snapshot to the ladder (called by ensureVisionLadderFresh). */
+export function applyModelCatalog(
+  providers: Partial<Record<string, { models: string[] }>>
+): void {
+  const next: Partial<Record<VisionProvider, string[]>> = {};
+  for (const [provider, entry] of Object.entries(providers)) {
+    if (entry?.models?.length) next[provider as VisionProvider] = entry.models;
+  }
+  catalogModels = next;
+}
+
+/** Test hook. */
+export function resetModelCatalogOverrides(): void {
+  catalogModels = {};
+}
+
+function modelsFor(provider: VisionProvider, fallback: string[]): string[] {
+  const fromCatalog = catalogModels[provider];
+  return fromCatalog && fromCatalog.length > 0 ? fromCatalog : fallback;
+}
+
+/**
+ * Every rung the config asks for, *before* the free-only guard removes any.
  * The dashboard uses this to show which env override got refused; callers that
  * actually want to send requests must use `getVisionLadder()`.
+ *
+ * Order is deliberately **privacy-first, then capacity**: the three providers
+ * that contractually do not train on API inputs (OVHcloud, Groq, Z.ai) come
+ * first, then the strongest raw-quality tier (Gemini Flash), then the big free
+ * pools that absorb volume. `quality` encodes that order, so a single sort keeps
+ * it consistent with the docs.
  */
 export function buildVisionCandidates(): VisionTier[] {
-  const ladder: VisionTier[] = [
-    {
-      id: "gemini-flash",
-      label: "Gemini Flash (vision)",
-      quality: 1,
-      provider: "gemini",
-      model: GEMINI_VISION_MODEL,
-      budgetKey: "gemini",
-      budget: FREE_BUDGETS.gemini,
-      supportsImage: true,
-      requires: ["GEMINI_API_KEY"],
-      call: (request) => callGeminiTier(GEMINI_VISION_MODEL, request),
-    },
-  ];
+  const candidates: VisionTier[] = [];
 
-  OPENROUTER_FREE_VISION_MODELS.forEach((model, index) => {
-    const isPrimary = index === 0;
-    ladder.push({
-      id: isPrimary ? "openrouter-nemotron-vl" : `openrouter-free-vl-${index + 1}`,
+  // 1. OVHcloud — keyless, EU-hosted, "data is not stored or shared".
+  modelsFor("ovh", [OVH_VISION_MODEL, OVH_VISION_FALLBACK_MODEL]).forEach((model, index) => {
+    candidates.push({
+      id: index === 0 ? "ovh-qwen-vl" : `ovh-vl-${index + 1}`,
+      label: index === 0 ? `${model} (OVHcloud)` : `${model} (OVHcloud)`,
+      // The second OVH model is a separate per-model quota (2 RPM/IP each), so it
+      // ranks with the other no-training rungs rather than at the bottom.
+      quality: index === 0 ? 1 : Math.max(0.7, 0.99 - index * 0.02),
+      provider: "ovh",
+      model,
+      budgetKey: "ovh",
+      budget: FREE_BUDGETS.ovh,
+      supportsImage: true,
+      requires: [], // anonymous access works with no key at all
+      call: (request) => callOvhTier(model, request),
+    });
+  });
+
+  // 2. Groq — the free plan's single multimodal model; no training on inputs.
+  if (modelsFor("groq", [GROQ_VISION_MODEL]).includes(GROQ_VISION_MODEL)) {
+    candidates.push({
+      id: "groq-qwen-vl",
+      label: "Groq Qwen3.8-27B (vision)",
+      quality: 0.98,
+      provider: "groq",
+      model: GROQ_VISION_MODEL,
+      budgetKey: "groq",
+      budget: FREE_BUDGETS.groq,
+      supportsImage: true,
+      requires: ["GROQ_API_KEY"],
+      call: (request) => callGroqTier(GROQ_VISION_MODEL, request),
+    });
+  }
+
+  // 3. Z.ai GLM-4.6V-Flash — free, no training on API inputs.
+  modelsFor("zai", [ZAI_VISION_MODEL]).forEach((model, index) => {
+    candidates.push({
+      id: index === 0 ? "zai-glm-vision" : `zai-glm-vision-${index + 1}`,
+      label: `Z.ai ${model}`,
+      quality: Math.max(0.6, 0.96 - index * 0.04),
+      provider: "zai",
+      model,
+      budgetKey: "zai",
+      budget: FREE_BUDGETS.zai,
+      supportsImage: true,
+      requires: ["ZAI_API_KEY"],
+      call: (request) => callZaiTier(model, request),
+    });
+  });
+
+  // 4. Gemini Flash — strongest multimodal reasoning, but free-tier data may be
+  //    used for training, and the allowance is tiny (~20/day).
+  candidates.push({
+    id: "gemini-flash",
+    label: "Gemini Flash (vision)",
+    quality: 0.9,
+    provider: "gemini",
+    model: GEMINI_VISION_MODEL,
+    budgetKey: "gemini",
+    budget: FREE_BUDGETS.gemini,
+    supportsImage: true,
+    requires: ["GEMINI_API_KEY"],
+    call: (request) => callGeminiTier(GEMINI_VISION_MODEL, request),
+  });
+
+  // 5. OpenRouter `:free` — discovered from its public catalog when possible.
+  modelsFor("openrouter", OPENROUTER_FREE_VISION_MODELS).forEach((model, index) => {
+    candidates.push({
+      id: index === 0 ? "openrouter-nemotron-vl" : `openrouter-free-vl-${index + 1}`,
       label: `OpenRouter ${model.split("/").pop()?.replace(":free", "") ?? "free VL"}`,
-      quality: isPrimary ? 0.9 : Math.max(0.5, 0.82 - index * 0.06),
+      // First OpenRouter model outranks Flash-Lite; the rest are interchangeable
+      // backups inside the same pool, so they sit just below it.
+      quality: index === 0 ? 0.88 : Math.max(0.55, 0.84 - (index - 1) * 0.03),
       provider: "openrouter",
       model,
       // One shared pool: every :free model draws on the same 20 RPM / 50 RPD.
@@ -535,11 +624,11 @@ export function buildVisionCandidates(): VisionTier[] {
     });
   });
 
-  // Inserted after the OpenRouter block so the ladder reads best → good.
-  const bulk: VisionTier = {
+  // 6. Gemini Flash-Lite — the volume workhorse (~25x Flash's daily quota).
+  candidates.push({
     id: "gemini-flash-lite",
     label: "Gemini Flash-Lite (vision)",
-    quality: 0.8,
+    quality: 0.86,
     provider: "gemini",
     model: GEMINI_VISION_BULK_MODEL,
     budgetKey: "gemini-bulk",
@@ -547,51 +636,11 @@ export function buildVisionCandidates(): VisionTier[] {
     supportsImage: true,
     requires: ["GEMINI_API_KEY"],
     call: (request) => callGeminiTier(GEMINI_VISION_BULK_MODEL, request),
-  };
+  });
 
-  // OVHcloud is free without a key, so it is always "configured"; the optional
-  // key only lifts the anonymous 2 RPM/IP limit.
-  const ovh: VisionTier[] = [OVH_VISION_MODEL, OVH_VISION_FALLBACK_MODEL]
-    .filter((model, index, all) => model && all.indexOf(model) === index)
-    .map((model, index) => ({
-      id: index === 0 ? "ovh-qwen-vl" : `ovh-vl-${index + 1}`,
-      label: `OVHcloud ${model}`,
-      quality: index === 0 ? 0.88 : 0.72,
-      provider: "ovh" as VisionProvider,
-      model,
-      budgetKey: "ovh",
-      budget: FREE_BUDGETS.ovh,
-      supportsImage: true,
-      requires: [], // anonymous access works with no key at all
-      call: (request) => callOvhTier(model, request),
-    }));
-
-  const tail: VisionTier[] = [
-    {
-      id: "groq-qwen-vl",
-      label: "Groq Qwen3.8-27B (vision)",
-      quality: 0.84,
-      provider: "groq",
-      model: GROQ_VISION_MODEL,
-      budgetKey: "groq",
-      budget: FREE_BUDGETS.groq,
-      supportsImage: true,
-      requires: ["GROQ_API_KEY"],
-      call: (request) => callGroqTier(GROQ_VISION_MODEL, request),
-    },
-    {
-      id: "zai-glm-vision",
-      label: "Z.ai GLM-4.6V-Flash",
-      quality: 0.75,
-      provider: "zai",
-      model: ZAI_VISION_MODEL,
-      budgetKey: "zai",
-      budget: FREE_BUDGETS.zai,
-      supportsImage: true,
-      requires: ["ZAI_API_KEY"],
-      call: (request) => callZaiTier(ZAI_VISION_MODEL, request),
-    },
-    {
+  // 7. Groq text rung — skipped whenever a photo is attached.
+  if (!catalogModels.groq || catalogModels.groq.includes(GROQ_MODEL)) {
+    candidates.push({
       id: "groq-gpt-oss",
       label: "Groq gpt-oss-20b (text)",
       quality: 0.6,
@@ -602,24 +651,40 @@ export function buildVisionCandidates(): VisionTier[] {
       supportsImage: false,
       requires: ["GROQ_API_KEY"],
       call: (request) => callGroqTier(GROQ_MODEL, request),
-    },
-    {
-      id: "cloudflare-llama-vision",
-      label: "Cloudflare Llama Vision",
-      quality: 0.5,
+    });
+  }
+
+  // 8. Cloudflare Workers AI — weakest vision, independent free neuron pool.
+  modelsFor("cloudflare", [CLOUDFLARE_VISION_MODEL]).forEach((model, index) => {
+    candidates.push({
+      id: index === 0 ? "cloudflare-llama-vision" : `cloudflare-vision-${index + 1}`,
+      label: `Cloudflare ${model.split("/").pop() ?? model}`,
+      quality: Math.max(0.4, 0.5 - index * 0.03),
       provider: "cloudflare",
-      model: CLOUDFLARE_VISION_MODEL,
+      model,
       budgetKey: "cloudflare",
       budget: FREE_BUDGETS.cloudflare,
       supportsImage: true,
       requires: ["CF_ACCOUNT_ID", "CF_API_TOKEN"],
-      call: (request) => callCloudflareTier(CLOUDFLARE_VISION_MODEL, request),
-    },
-  ];
+      call: (request) => callCloudflareTier(model, request),
+    });
+  });
 
-  // Sorting by quality keeps the documented order in one place: the rung
-  // definitions above only carry a score, never an index.
-  return [...ladder, ...ovh, bulk, ...tail];
+  return candidates;
+}
+
+/**
+ * Refresh provider catalogs and apply them to the ladder (max once per 6 h, or
+ * on demand with `force`). Best-effort by design: a failed discovery leaves the
+ * curated ladder exactly as it was.
+ */
+export async function ensureVisionLadderFresh(force = false): Promise<void> {
+  try {
+    const snapshot = await refreshModelCatalog(force);
+    applyModelCatalog(snapshot.providers);
+  } catch (error) {
+    console.warn("[vision] catalog refresh skipped:", error instanceof Error ? error.message : error);
+  }
 }
 
 // ── Session ─────────────────────────────────────────────────────────────────

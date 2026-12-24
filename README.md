@@ -216,10 +216,10 @@ npm run lint           # eslint
 | `KRISHI_GATEWAY_TOKEN` | ঐচ্ছিক | api.krishiai.live গেটওয়ে (শেষ ফলব্যাক, শুধু chat) |
 | `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` | ঐচ্ছিক | নির্ণয়/ফিডব্যাক/চ্যাট ইতিহাস সংরক্ষণ |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | ঐচ্ছিক | Web Push |
-| `CRON_SECRET` | ঐচ্ছিক | `/api/push/send` cron সুরক্ষা |
+| `CRON_SECRET` | ঐচ্ছিক | cron সুরক্ষা — `/api/push/send` ও `/api/ai/catalog?force=1` (ফ্রি মডেল তালিকা রিফ্রেশ) |
 | `OPERATOR_EMAILS` | প্রোডাকশনে হ্যাঁ | `/api/dashboard/*` ও `?refresh=true` অপারেটর গেট |
 | `CORS_ALLOWED_ORIGINS` / `DEV_ALLOWED_ORIGINS` | ঐচ্ছিক | অতিরিক্ত CORS/ডেভ অরিজিন |
-| `GEMINI_MODEL` / `OPENROUTER_*_MODEL` / `GROQ_MODEL` | ঐচ্ছিক | মডেল আইডি ওভাররাইড |
+| `GEMINI_MODEL` / `OPENROUTER_*_MODEL` / `GROQ_MODEL` / `ZAI_VISION_MODEL` | ঐচ্ছিক | মডেল আইডি ওভাররাইড |
 | `*_FREE_RPM` / `*_FREE_RPD` | ঐচ্ছিক | ফ্রি-টায়ার কোটা বাজেট (ভিশন ল্যাডার) |
 | `CF_ACCOUNT_ID` / `CF_API_TOKEN` | ঐচ্ছিক | Cloudflare Workers AI (শেষ ভিশন স্তর) |
 | `OVH_AI_ENDPOINTS_API_KEY` | ঐচ্ছিক | OVHcloud (কী ছাড়াও প্রতি IP ২/মিনিট চলে) |

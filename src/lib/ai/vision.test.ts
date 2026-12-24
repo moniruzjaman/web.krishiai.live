@@ -2,16 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetBudgets, claimBudget } from "./provider-budget";
 import { checkModelAllowed } from "./free-only";
 import {
+  applyModelCatalog,
   buildVisionCandidates,
   createVisionSession,
   describeVisionLadder,
+  ensureVisionLadderFresh,
   getVisionLadder,
   hasInlineImage,
+  resetModelCatalogOverrides,
   runVisionLadder,
   VisionProviderError,
   type VisionTier,
   type VisionRequest,
 } from "./vision";
+import { resetModelCatalog } from "./model-catalog";
 
 const BUDGET = { requestsPerMinute: 10, requestsPerDay: 10 };
 
@@ -51,10 +55,32 @@ describe("getVisionLadder", () => {
     }
   });
 
-  it("starts with Gemini Flash and ends with the weakest free vision tier", () => {
+  it("puts the privacy-first rungs first and the weakest vision tier last", () => {
+    const ids = getVisionLadder().map((rung) => rung.id);
+    // OVHcloud / Groq / Z.ai contractually do not train on API inputs, so they
+    // lead; the big free pools follow, and Cloudflare is the last resort.
+    expect(ids.slice(0, 4)).toEqual(["ovh-qwen-vl", "groq-qwen-vl", "ovh-vl-2", "zai-glm-vision"]);
+    expect(ids[ids.length - 1]).toBe("cloudflare-llama-vision");
+  });
+
+  it("answers with every no-training provider before any training-prone pool", () => {
     const ladder = getVisionLadder();
-    expect(ladder[0].id).toBe("gemini-flash");
-    expect(ladder[ladder.length - 1].id).toBe("cloudflare-llama-vision");
+    const firstTrainingProne = ladder.findIndex(
+      (rung) => rung.provider === "gemini" || rung.provider === "openrouter" || rung.provider === "cloudflare"
+    );
+    const privateRungs = ladder.filter(
+      (rung) => rung.provider === "ovh" || rung.provider === "zai" || (rung.provider === "groq" && rung.supportsImage)
+    );
+    expect(firstTrainingProne).toBeGreaterThan(0);
+    for (const rung of privateRungs) {
+      expect(ladder.indexOf(rung)).toBeLessThan(firstTrainingProne);
+    }
+  });
+
+  it("puts the bulk workhorse ahead of the interchangeable OpenRouter backups", () => {
+    const ids = getVisionLadder().map((rung) => rung.id);
+    expect(ids.indexOf("gemini-flash-lite")).toBeGreaterThan(ids.indexOf("openrouter-nemotron-vl"));
+    expect(ids.indexOf("gemini-flash-lite")).toBeLessThan(ids.indexOf("openrouter-free-vl-2"));
   });
 
   it("offers several independent free vision providers, including keyless OVHcloud", () => {
@@ -252,6 +278,116 @@ describe("hasInlineImage", () => {
         },
       ])
     ).toBe(true);
+  });
+});
+
+describe("applyModelCatalog", () => {
+  afterEach(resetModelCatalogOverrides);
+
+  it("drops curated models that discovery no longer reports", () => {
+    applyModelCatalog({
+      ovh: { models: ["qwen-3-5-397b"] },
+      groq: { models: ["openai/gpt-oss-20b"] }, // vision model retired upstream
+    });
+
+    const ids = getVisionLadder().map((rung) => rung.id);
+    expect(ids).toContain("ovh-qwen-vl");
+    // Only the surviving OVH model keeps a rung; the retired fallback is gone.
+    expect(ids.filter((id) => id.startsWith("ovh-"))).toHaveLength(1);
+    expect(ids).not.toContain("groq-qwen-vl");
+    expect(ids).toContain("groq-gpt-oss"); // text rung still there
+  });
+
+  it("adds newly discovered free vision models as extra rungs", () => {
+    applyModelCatalog({
+      openrouter: {
+        models: [
+          "nvidia/nemotron-3.5-super-vl:free",
+          "qwen/qwen4-vl-235b:free",
+          "google/gemma-4-31b-it:free",
+        ],
+      },
+    });
+
+    const openRouter = getVisionLadder().filter((rung) => rung.provider === "openrouter");
+    expect(openRouter.map((rung) => rung.model)).toEqual([
+      "nvidia/nemotron-3.5-super-vl:free",
+      "qwen/qwen4-vl-235b:free",
+      "google/gemma-4-31b-it:free",
+    ]);
+    // Same shared OpenRouter pool — discovery must not multiply the budget.
+    expect(new Set(openRouter.map((rung) => rung.budgetKey))).toEqual(new Set(["openrouter"]));
+  });
+
+  it("never promotes a paid or unknown model into the ladder", () => {
+    applyModelCatalog({
+      openrouter: { models: ["anthropic/claude-sonnet-4"] },
+      gemini: { models: ["gemini-4-pro"] },
+    });
+
+    const models = getVisionLadder().map((rung) => rung.model);
+    expect(models).not.toContain("anthropic/claude-sonnet-4");
+    expect(models).not.toContain("gemini-4-pro");
+  });
+
+  it("ignores empty catalogs so the curated ladder stays intact", () => {
+    const before = getVisionLadder().map((rung) => rung.id);
+    applyModelCatalog({ openrouter: { models: [] }, ovh: { models: [] } });
+    expect(getVisionLadder().map((rung) => rung.id)).toEqual(before);
+  });
+});
+
+describe("ensureVisionLadderFresh", () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    resetModelCatalog();
+    resetModelCatalogOverrides();
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubEnv("GEMINI_API_KEY", "");
+    vi.stubEnv("GROQ_API_KEY", "");
+  });
+
+  afterEach(() => {
+    resetModelCatalog();
+    resetModelCatalogOverrides();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("applies a successful discovery to the ladder", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("openrouter.ai")) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: "qwen/qwen4-vl-235b:free",
+                context_length: 262_144,
+                created: 1_770_000_000,
+                pricing: { prompt: "0", completion: "0" },
+                architecture: { input_modalities: ["text", "image"] },
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+
+    await ensureVisionLadderFresh(true);
+
+    expect(getVisionLadder().map((rung) => rung.model)).toContain("qwen/qwen4-vl-235b:free");
+  });
+
+  it("leaves the curated ladder untouched when discovery fails", async () => {
+    const before = getVisionLadder().map((rung) => rung.id);
+    fetchMock.mockRejectedValue(new Error("offline"));
+
+    await expect(ensureVisionLadderFresh(true)).resolves.toBeUndefined();
+    expect(getVisionLadder().map((rung) => rung.id)).toEqual(before);
   });
 });
 

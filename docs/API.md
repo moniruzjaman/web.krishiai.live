@@ -206,6 +206,7 @@ message, 20 requests / 10 min per session/IP.
 | `GET /api/news` | Agri-news bulletin (`maxDuration = 30`, 30-min in-memory cache) |
 | `GET /api/dashboard/status` / `usage` / `deployments` | Operator telemetry (includes `vision.ladder` + `vision.budgets`) — requires a session in `OPERATOR_EMAILS` |
 | `POST /api/push/subscribe` / `unsubscribe` | Web Push subscription management |
+| `GET /api/ai/catalog` | Current free-model catalog per provider + the resulting vision ladder (`?force=1` refreshes; operator session or `Authorization: Bearer $CRON_SECRET`) |
 | `POST /api/push/send` | Cron-only push fan-out (`Authorization: Bearer $CRON_SECRET`) |
 
 All of the above accept the same CORS origins as `/api/v1/*`. See each

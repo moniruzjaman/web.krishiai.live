@@ -24,6 +24,7 @@ import {
 } from "./ai/provider-budget";
 import {
   createVisionSession,
+  ensureVisionLadderFresh,
   getVisionLadder,
   hasInlineImage,
   type VisionAttempt,
@@ -278,6 +279,11 @@ export async function runHybridAnalysis(
   const tiebreakTimeoutMs = input.tiebreakTimeoutMs ?? DEFAULT_TIEBREAK_TIMEOUT_MS;
   const { messages, systemPrompt } = input;
   const hasImage = input.imageAttached || hasInlineImage(messages);
+
+  // Free model IDs churn (see ai/model-catalog.ts). Refresh in the background so
+  // this request uses the ladder we know about, and the next one benefits from
+  // whatever the providers currently offer. TTL-guarded: at most once per 6 h.
+  void ensureVisionLadderFresh();
 
   const trail: string[] = sink?.trail ?? [];
   const recordTrail = (attempts: VisionAttempt[]) => {

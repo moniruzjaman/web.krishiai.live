@@ -113,10 +113,15 @@ Free usage is paid for with data or with hard rate limits:
 - **OVHcloud:** "data is not stored or shared during or after model use".
 
 Practical consequence for the analyzer: a farmer's photo may be used to train a
-model when it lands on rung 1–4. If that is not acceptable, either (i) reorder the
-ladder to start with Groq/OVH/Cloudflare (`quality` scores in
-`src/lib/ai/vision.ts`), or (ii) disclose it in the privacy notice — which the app
-should do anyway before promoting photo diagnosis.
+model when it lands on rungs 4–7 (Gemini and OpenRouter). The ladder is therefore
+**privacy-first**: OVHcloud → Groq → Z.ai (none of which train on API inputs)
+answer before those pools, and Cloudflare — free pool, no training commitment —
+is the last resort. The full order is documented in `docs/VISION-LADDER.md`.
+
+Rung order is a *ranking*, not a guarantee: data still leaves the server on
+rungs 1–3. If you need the strong guarantee, set `GEMINI_FREE_RPD=0` /
+`OPENROUTER_FREE_RPD=0` and keep OVH, Groq, Z.ai and Cloudflare only. Either way,
+disclose the trade in the privacy notice before promoting photo diagnosis.
 
 ## 6. Making the free quota feel unlimited (best experience for $0)
 
@@ -126,12 +131,18 @@ Order matters more than raw capacity. Already in place:
    confident (≥70%), which is most text-based cases.
 2. **One call when confident** — the second opinion is only requested when the
    first answer lacks JSON or confidence; the old code always paid for two.
-3. **Strong tiers first, bulk tiers later** — Gemini Flash's 20/day goes to the
-   hard cases, Flash-Lite's 500/day absorbs the volume.
+3. **Private tiers first, then strong, then bulk** — OVH/Groq/Z.ai (no training
+   on API inputs) answer first, Gemini Flash's 20/day goes to what they cannot
+   solve, Flash-Lite's 450/day absorbs the volume.
 4. **Cross-family second opinions** — agreement between two vendors is evidence;
    agreement between two Gemini tiers is not.
 5. **Graceful 429 handling** — a rate-limited provider cools down instead of
    retrying, so one bad minute cannot burn the day.
+
+6. **Automatic catalog discovery** (`src/lib/ai/model-catalog.ts`) — every 6 h
+   the ladder learns which free models actually exist right now (OpenRouter:
+   full price/modality discovery; the rest: existence checks) instead of trusting
+   a hardcoded list, without ever being able to add a paid model.
 
 Next levers, if you want more headroom (not implemented yet):
 
@@ -140,8 +151,9 @@ Next levers, if you want more headroom (not implemented yet):
   substantially, since farmers retry.
 - **Downscale before upload** — fewer input tokens keeps Gemini inside TPM, and
   makes OVH's 2 MB/10 MB payload limits irrelevant.
-- **Second OVH model as its own budget line** — the limit is *per model*, so
-  `qwen-3-5-397b` + `qwen-2-5-vl-72b` = 2 RPM each, i.e. double capacity.
+- **More OVH models as separate budget lines** — the limit is *per model*, so
+  `qwen-3-5-397b` + `qwen-2-5-vl-72b` = 2 RPM each, i.e. double capacity. Both are
+  already rungs; a third is a one-line env addition.
 - **Regional mirror keys** — Google limits are per project; a second project is
   allowed by the terms, but Google's fair-use expectations make key farming a
   grey area. Not recommended.

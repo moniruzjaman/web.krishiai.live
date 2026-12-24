@@ -65,6 +65,8 @@ vi.mock("./ai/vision", () => ({
   },
   getVisionLadder: () => [],
   hasInlineImage: () => false,
+  // Fire-and-forget catalog refresh: must never block or throw into a diagnosis.
+  ensureVisionLadderFresh: () => Promise.resolve(),
 }));
 
 function answer(tier: string, providerKey: "gemini" | "openrouter", confidence: number, name: string) {
