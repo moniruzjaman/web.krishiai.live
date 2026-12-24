@@ -30,6 +30,25 @@ interface MarketPrice {
   lastWeek: string;
 }
 
+// Single DAM -> MarketPrice mapper. The direct path and the proxy path each
+// used to carry their own copy of this 15-field mapping, so a parser fix had to
+// be made twice (and the copies had already drifted).
+function mapDamItems(data: unknown): MarketPrice[] | null {
+  if (!Array.isArray(data) || data.length === 0) return null;
+  return data.slice(0, 20).map((item: Record<string, string>) => ({
+    name: item.nameBn || item.commodityNameBn || item.name || "অজানা",
+    en: item.nameEn || item.commodityName || item.name || "Unknown",
+    price: item.price || item.retailPrice || "০",
+    unit: item.unit || "kg",
+    trend:
+      parseFloat(item.change || "0") > 0 ? "up" : parseFloat(item.change || "0") < 0 ? "down" : "flat",
+    change: item.change || "0%",
+    icon: item.icon || "📦",
+    category: item.category || "অন্যান্য",
+    lastWeek: item.lastWeekPrice || item.wholeSalePrice || "",
+  }));
+}
+
 // ── Try to fetch live prices from DAM via CORS proxy ─────────────────────────
 async function fetchDAMLivePrices(): Promise<MarketPrice[] | null> {
   const damUrls = [
@@ -50,24 +69,8 @@ async function fetchDAMLivePrices(): Promise<MarketPrice[] | null> {
       });
       if (r.ok) {
         const data = await r.json();
-        if (Array.isArray(data) && data.length > 0) {
-          return data.slice(0, 20).map((item: Record<string, string>) => ({
-            name: item.nameBn || item.commodityNameBn || item.name || "অজানা",
-            en: item.nameEn || item.commodityName || item.name || "Unknown",
-            price: item.price || item.retailPrice || "০",
-            unit: item.unit || "kg",
-            trend:
-              parseFloat(item.change || "0") > 0
-                ? "up"
-                : parseFloat(item.change || "0") < 0
-                  ? "down"
-                  : "flat",
-            change: item.change || "0%",
-            icon: item.icon || "📦",
-            category: item.category || "অন্যান্য",
-            lastWeek: item.lastWeekPrice || item.wholeSalePrice || "",
-          }));
-        }
+        const prices = mapDamItems(data);
+        if (prices) return prices;
       }
     } catch {
       // Direct fetch failed, try proxy
@@ -92,24 +95,8 @@ async function fetchDAMLivePrices(): Promise<MarketPrice[] | null> {
           const text = await r.text();
           try {
             const data = JSON.parse(text);
-            if (Array.isArray(data) && data.length > 0) {
-              return data.slice(0, 20).map((item: Record<string, string>) => ({
-                name: item.nameBn || item.commodityNameBn || item.name || "অজানা",
-                en: item.nameEn || item.commodityName || item.name || "Unknown",
-                price: item.price || item.retailPrice || "০",
-                unit: item.unit || "kg",
-                trend:
-                  parseFloat(item.change || "0") > 0
-                    ? "up"
-                    : parseFloat(item.change || "0") < 0
-                      ? "down"
-                      : "flat",
-                change: item.change || "0%",
-                icon: item.icon || "📦",
-                category: item.category || "অন্যান্য",
-                lastWeek: item.lastWeekPrice || item.wholeSalePrice || "",
-              }));
-            }
+            const prices = mapDamItems(data);
+            if (prices) return prices;
           } catch {
             // Not JSON, try next
           }

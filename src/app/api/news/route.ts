@@ -190,7 +190,7 @@ async function fetchWithTimeout(url: string, ms = 10000): Promise<Response> {
   }
 }
 
-// ── CORS Proxy fetcher (bypasses 403 from .gov.bd datacenter blocks) ─────────
+// ── Feed fetch: origin first, public CORS proxy as fallback ─────────────────
 const CORS_PROXIES = [
   {
     name: "allorigins",
@@ -204,23 +204,47 @@ const CORS_PROXIES = [
   },
 ];
 
-async function fetchViaCORSProxy(targetUrl: string, ms = 12000): Promise<string | null> {
+/** A feed body must be non-trivial and contain markup, else it is an error page. */
+function looksLikeFeed(text: string): boolean {
+  return text.length > 200 && text.includes("<");
+}
+
+async function fetchViaCORSProxy(targetUrl: string, ms = 6000): Promise<string | null> {
   for (const proxy of CORS_PROXIES) {
     try {
       const proxyUrl = proxy.build(targetUrl);
       const r = await fetchWithTimeout(proxyUrl, ms);
       if (r.ok) {
         const text = await r.text();
-        // Validate it looks like XML/RSS
-        if (text.includes("<") && text.length > 200) {
-          return text;
-        }
+        if (looksLikeFeed(text)) return text;
       }
     } catch {
       // Try next proxy
     }
   }
   return null;
+}
+
+/**
+ * Fetch a publisher feed, origin first and public CORS proxies only as fallback.
+ *
+ * This route runs on the server, where CORS does not apply, so the proxies are
+ * only needed for hosts whose WAF blocks datacenter IPs (a few .gov.bd sites).
+ * Trying the origin first keeps a third party out of the trust path for the
+ * common case and keeps news flowing when those free proxies are down, rate
+ * limited or tampered with. Total budget stays under the route's maxDuration.
+ */
+async function fetchFeedXml(targetUrl: string, ms = 10000): Promise<string | null> {
+  try {
+    const direct = await fetchWithTimeout(targetUrl, Math.min(ms, 5000));
+    if (direct.ok) {
+      const text = await direct.text();
+      if (looksLikeFeed(text)) return text;
+    }
+  } catch {
+    // Blocked or unreachable from this network — fall back to a proxy.
+  }
+  return fetchViaCORSProxy(targetUrl, 6000);
 }
 
 // ── .gov.bd RSS Feed URLs (BD government agriculture portals) ────────────────
@@ -307,7 +331,7 @@ async function fetchGovRSSFeeds(): Promise<NewsItem[]> {
   const results = await Promise.allSettled(
     GOV_RSS_FEEDS.map(async (feed) => {
       try {
-        const xml = await fetchViaCORSProxy(feed.url, 10000);
+        const xml = await fetchFeedXml(feed.url);
         if (!xml) return [];
 
         const parsed = parseRSS(xml);
@@ -393,7 +417,7 @@ async function fetchIntlRSSFeeds(): Promise<NewsItem[]> {
   const results = await Promise.allSettled(
     INTL_RSS_FEEDS.map(async (feed) => {
       try {
-        const xml = await fetchViaCORSProxy(feed.url, 10000);
+        const xml = await fetchFeedXml(feed.url);
         if (!xml) return [];
         const parsed = parseRSS(xml);
         const extracted = new Date().toISOString();

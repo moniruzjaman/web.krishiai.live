@@ -13,7 +13,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { corsHeaders } from "@/lib/cors";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { AI_REQUEST_TIMEOUT_MS, GEMINI_MODEL } from "@/lib/ai-models";
+import { AI_REQUEST_TIMEOUT_MS } from "@/lib/ai-models";
+import { generateGeminiContent } from "@/lib/ai/gemini";
 
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_LENGTH = 5000;
@@ -58,15 +59,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      // Offline rule fallback inside copilot if no API key is available
-      return json({
-        ok: true,
-        text: "দুঃখিত, ইন্টারনেট বা এপিআই সংযোগ না থাকায় আমি সরাসরি উত্তর দিতে পারছি না। তবে আপনি ফসল ক্যালেন্ডার এবং লাইভ বাজার মূল্য ট্যাগগুলো দেখতে পারেন!",
-      }, { origin });
-    }
-
     // Call Gemini API for chat response
     const systemInstruction = `
       You are KrishiAI Copilot, a helpful AI assistant for Bangladeshi farmers.
@@ -75,35 +67,33 @@ export async function POST(req: NextRequest) {
       Keep answers concise and clear so they are easily understood when read aloud.
     `;
 
-    const contents = messages.map((m: { role: string; content: string }) => ({
-      role: m.role === "user" ? "user" : "model",
-      parts: [{ text: m.content }],
-    }));
-
-    const body = {
-      system_instruction: { parts: [{ text: systemInstruction }] },
-      contents,
-      generationConfig: { maxOutputTokens: 1000, temperature: 0.5 },
-    };
-
-    // API key travels in the x-goog-api-key header — never in the URL, where
-    // it would end up in access logs / proxies / error strings.
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS * 2),
+    const outcome = await generateGeminiContent({
+      contents: messages.map((m: { role: string; content: string }) => ({
+        role: m.role === "user" ? ("user" as const) : ("model" as const),
+        parts: [{ text: m.content }],
+      })),
+      systemInstruction,
+      temperature: 0.5,
+      maxTokens: 1000,
+      // Copilot answers are longer than a diagnostic blurb; allow twice the
+      // shared budget before giving up on the provider.
+      timeoutMs: AI_REQUEST_TIMEOUT_MS * 2,
     });
 
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
+    if (!outcome.ok) {
+      if (outcome.reason === "no_key") {
+        // Offline rule fallback inside copilot if no API key is available
+        return json({
+          ok: true,
+          text: "দুঃখিত, ইন্টারনেট বা এপিআই সংযোগ না থাকায় আমি সরাসরি উত্তর দিতে পারছি না। তবে আপনি ফসল ক্যালেন্ডার এবং লাইভ বাজার মূল্য ট্যাগগুলো দেখতে পারেন!",
+        }, { origin });
+      }
       // Log provider detail server-side only; never return it to the client.
-      console.error(`[copilot] Gemini HTTP ${res.status}: ${data?.error?.status ?? ""}`);
+      console.error(`[copilot] Gemini ${outcome.reason}${outcome.status ? ` HTTP ${outcome.status}` : ""}: ${outcome.message ?? ""}`);
       throw new Error("provider_error");
     }
 
-    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "কোনো উত্তর পাওয়া যায়নি।";
+    const reply = outcome.text || "কোনো উত্তর পাওয়া যায়নি।";
     return json({ ok: true, text: reply }, { origin });
   } catch (error) {
     // Generic, non-leaky failure message (client keeps its graceful UX).

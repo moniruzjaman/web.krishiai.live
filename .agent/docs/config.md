@@ -66,12 +66,12 @@
 
 ### Vercel Build Flow
 ```
-bun install → bun run build → .next/standalone output
+npm ci → npm run build → .next/standalone output
 ```
 
 ### CF Worker Deploy Flow
 ```
-GitHub Actions (main push) → bun install → wrangler deploy → webkrishiailive.worker.dev
+GitHub Actions (main push) → npm ci → wrangler deploy → webkrishiailive.worker.dev
 ```
 
 ## Caddyfile

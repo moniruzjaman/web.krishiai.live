@@ -12,7 +12,7 @@
 | DAM Live | `market.dam.gov.bd/api/commodity-price` | `/api/market` | DAM reference + seasonal simulation |
 | .gov.bd RSS | DAE/BRRI/BARI/BADC/MoA/BMD feeds | `/api/news` | Curated seasonal advisories |
 | FAO/IRRI/IFPRI RSS | Various international feeds | `/api/news` intlHeadlines | Curated seasonal |
-| CORS Proxies | allorigins.win, corsproxy.io | `/api/news`, `/api/market` | Direct fetch |
+| CORS Proxies | allorigins.win, corsproxy.io | `/api/news`, `/api/market` — origin fetched first, proxy only as fallback | Direct fetch |
 
 ## AI Providers (Cloudflare Workers AI Primary)
 

@@ -7,12 +7,12 @@
  */
 
 import {
-  GEMINI_MODEL,
   GROQ_MODEL,
   OPENROUTER_TEXT_MODEL,
   OPENROUTER_VISION_MODEL,
   timeoutSignal,
 } from "./ai-models";
+import { generateGeminiContent, type GeminiPart } from "./ai/gemini";
 
 export interface HybridMessage {
   role: string;
@@ -195,34 +195,26 @@ async function callGemini(
   withVision: boolean,
   timeoutMs: number,
 ): Promise<ProviderResult | null> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return null;
-
   const parts = toGeminiParts(messages, withVision);
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-    {
-      method: "POST",
-      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
-      // Real cancellation: a raced-out promise used to leave the request (and
-      // its cost) running after the route had already answered.
-      signal: timeoutSignal(timeoutMs),
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: "user", parts }],
-        generationConfig: { maxOutputTokens: 2500, temperature: 0.3 },
-      }),
-    },
-  );
-  const data = await res.json();
-  if (!res.ok) throw new Error(data?.error?.message || `Gemini HTTP ${res.status}`);
-  const text =
-    data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("\n") || "";
-  if (!text) return null;
+
+  const outcome = await generateGeminiContent({
+    contents: [{ role: "user", parts: parts as GeminiPart[] }],
+    systemInstruction: systemPrompt,
+    temperature: 0.3,
+    maxTokens: 2500,
+    timeoutMs,
+  });
+
+  if (!outcome.ok) {
+    // Reported as a provider failure so the consensus engine can fall back.
+    if (outcome.reason === "no_key") return null;
+    throw new Error(outcome.message || `Gemini ${outcome.reason}${outcome.status ? ` ${outcome.status}` : ""}`);
+  }
+
   return {
-    text,
+    text: outcome.text,
     provider: withVision ? "Gemini 3.5 Flash (vision)" : "Gemini 3.5 Flash",
-    structured: extractStructuredJson(text),
+    structured: extractStructuredJson(outcome.text),
   };
 }
 

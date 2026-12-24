@@ -111,6 +111,7 @@ src/
 │   └── LanguageContext.tsx    # বাংলা/ইংরেজি ভাষা প্রদানকারী
 └── lib/
     ├── ai-models.ts             # মডেল আইডি ও টাইমআউটের একক উৎস
+    ├── ai/gemini.ts             # একক Gemini ক্লায়েন্ট (হেডার-কী, টাইমআউট, মাল্টি-পার্ট জোড়)
     ├── ai-client.ts             # কোটা-সচেতন AI ক্লায়েন্ট (Gemini → OpenRouter → Groq → Gateway → Offline)
     ├── hybrid-analysis.ts       # Gemini + OpenRouter প্যারালাল কনসেনসাস, Groq টাইব্রেকার
     ├── image.ts                 # আপলোড সীমা, ব্রাউজার-সাইড ডাউনস্কেল, সার্ভার-সাইড ভ্যালিডেশন

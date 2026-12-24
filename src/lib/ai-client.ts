@@ -12,11 +12,11 @@
 
 import {
   AI_REQUEST_TIMEOUT_MS,
-  GEMINI_MODEL,
   GROQ_MODEL,
   OPENROUTER_CHAT_MODEL,
   timeoutSignal,
 } from './ai-models'
+import { generateGeminiContent } from './ai/gemini'
 
 export interface AIMessage {
   role: 'system' | 'user' | 'assistant'
@@ -81,59 +81,34 @@ export interface AIResponse {
 // ── Provider implementations ─────────────────────────────────────────────────
 
 async function callGemini(messages: AIMessage[], options: AICallOptions): Promise<AIResponse | null> {
-  const apiKey = process.env.GEMINI_API_KEY
-  if (!apiKey) return null
+  const systemMsg = messages.find((m) => m.role === 'system')
 
-  try {
-    const systemMsg = messages.find(m => m.role === 'system')
-    const userMsgs = messages.filter(m => m.role !== 'system')
-    
-    const contents = userMsgs.map(m => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content }]
-    }))
+  const outcome = await generateGeminiContent({
+    contents: messages
+      .filter((m) => m.role !== 'system')
+      .map((m) => ({
+        role: m.role === 'assistant' ? ('model' as const) : ('user' as const),
+        parts: [{ text: m.content }],
+      })),
+    systemInstruction: systemMsg?.content,
+    temperature: options.temperature ?? 0.7,
+    maxTokens: options.maxTokens ?? 1024,
+  })
 
-    // Key goes in the x-goog-api-key header — URL query strings leak into
-    // access logs, proxies and error messages.
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
-        // Abortable: without this a hung provider burned the whole route budget.
-        signal: timeoutSignal(AI_REQUEST_TIMEOUT_MS),
-        body: JSON.stringify({
-          contents,
-          systemInstruction: systemMsg ? { parts: [{ text: systemMsg.content }] } : undefined,
-          generationConfig: {
-            temperature: options.temperature ?? 0.7,
-            maxOutputTokens: options.maxTokens ?? 1024,
-          }
-        })
-      }
-    )
-
-    if (!res.ok) {
-      console.warn('[ai] Gemini failed:', res.status)
-      return null
+  if (!outcome.ok) {
+    if (outcome.reason !== 'no_key') {
+      console.warn('[ai] Gemini unavailable:', outcome.reason, outcome.status ?? '', outcome.message ?? '')
     }
-
-    const data = await res.json()
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || ''
-    
-    if (!text) return null
-
-    return {
-      text,
-      provider: 'Gemini',
-      providerKey: 'gemini',
-      model: GEMINI_MODEL,
-      tokensUsed: data?.usageMetadata?.totalTokenCount || 0,
-      quotaRemaining: 0 // filled by caller
-    }
-  } catch (e) {
-    console.warn('[ai] Gemini error:', e)
     return null
+  }
+
+  return {
+    text: outcome.text,
+    provider: 'Gemini',
+    providerKey: 'gemini',
+    model: outcome.model,
+    tokensUsed: outcome.tokensUsed,
+    quotaRemaining: 0, // filled by caller
   }
 }
 

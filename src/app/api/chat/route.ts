@@ -9,7 +9,7 @@
 import { NextRequest } from "next/server";
 import { corsHeaders, corsNextResponse } from "@/lib/cors";
 import { saveChatExchange } from "@/lib/turso";
-import { GEMINI_MODEL } from "@/lib/ai-models";
+import { generateGeminiContent, type GeminiPart } from "@/lib/ai/gemini";
 
 export async function OPTIONS(request: NextRequest) {
   return new Response(null, {
@@ -76,74 +76,47 @@ async function callGeminiMultimodal(
   contents: Array<{ role: string; content: string; attachment?: ChatAttachment }>,
   systemPrompt: string
 ): Promise<{ text: string; provider: string; model: string; tokensUsed: number } | null> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return null;
-
-  try {
-    // Keep assistant turns: filtering them out silently destroyed multi-turn
-    // context for every conversation that included an attachment.
-    const geminiContents = contents
-      .filter((m) => (m.role === "user" || m.role === "assistant") && (m.content || m.attachment))
-      .map((m) => {
-        const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [];
-
-        // Add text part
-        if (m.content) {
-          parts.push({ text: m.content || "এই ফাইলটি বিশ্লেষণ করুন।" });
-        }
-
-        // Add inline data for attachment (image or PDF)
-        if (m.attachment) {
-          parts.push({
-            inlineData: {
-              mimeType: m.attachment.mimeType,
-              data: m.attachment.base64,
-            },
-          });
-        }
-
-        return { role: m.role === "assistant" ? ("model" as const) : ("user" as const), parts };
-      });
-
-    // If no user messages have attachments, fall back to text-only
-    if (geminiContents.length === 0) return null;
-
-    const body: Record<string, unknown> = {
-      contents: geminiContents,
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      generationConfig: { temperature: 0.7, maxOutputTokens: 2048 },
-    };
-
-    // Key in header, not URL query string (log/leak hygiene).
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-      {
-        method: "POST",
-        headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(15000),
+  // Keep assistant turns: filtering them out silently destroyed multi-turn
+  // context for every conversation that included an attachment.
+  const geminiContents = contents
+    .filter((m) => (m.role === "user" || m.role === "assistant") && (m.content || m.attachment))
+    .map((m) => {
+      const parts: GeminiPart[] = [];
+      if (m.content) parts.push({ text: m.content });
+      if (m.attachment) {
+        parts.push({
+          inlineData: { mimeType: m.attachment.mimeType, data: m.attachment.base64 },
+        });
       }
-    );
+      return {
+        role: m.role === "assistant" ? ("model" as const) : ("user" as const),
+        parts,
+      };
+    });
 
-    if (!res.ok) {
-      console.warn("[chat/multimodal] Gemini failed:", res.status);
-      return null;
+  if (geminiContents.length === 0) return null;
+
+  const outcome = await generateGeminiContent({
+    contents: geminiContents,
+    systemInstruction: systemPrompt,
+    temperature: 0.7,
+    maxTokens: 2048,
+    timeoutMs: 15_000,
+  });
+
+  if (!outcome.ok) {
+    if (outcome.reason !== "no_key") {
+      console.warn("[chat/multimodal] Gemini unavailable:", outcome.reason, outcome.status ?? "");
     }
-
-    const data = await res.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) return null;
-
-    return {
-      text,
-      provider: "Gemini",
-      model: GEMINI_MODEL,
-      tokensUsed: data?.usageMetadata?.totalTokenCount || 0,
-    };
-  } catch (e) {
-    console.warn("[chat/multimodal] Gemini error:", e instanceof Error ? e.message : String(e));
     return null;
   }
+
+  return {
+    text: outcome.text,
+    provider: "Gemini",
+    model: outcome.model,
+    tokensUsed: outcome.tokensUsed,
+  };
 }
 
 export async function POST(request: NextRequest) {
