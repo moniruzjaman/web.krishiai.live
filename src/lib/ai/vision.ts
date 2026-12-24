@@ -32,9 +32,16 @@ import {
   GEMINI_VISION_BULK_MODEL,
   GEMINI_VISION_MODEL,
   GROQ_MODEL,
+  GROQ_VISION_MODEL,
   OPENROUTER_FREE_VISION_MODELS,
+  OVH_BASE_URL,
+  OVH_VISION_FALLBACK_MODEL,
+  OVH_VISION_MODEL,
+  ZAI_BASE_URL,
+  ZAI_VISION_MODEL,
   timeoutSignal,
 } from "../ai-models";
+import { guardModel } from "./free-only";
 import { generateGeminiContent, type GeminiPart } from "./gemini";
 import {
   claimBudget,
@@ -92,7 +99,7 @@ export class VisionProviderError extends Error {
 
 // ── Ladder definition ───────────────────────────────────────────────────────
 
-export type VisionProvider = "gemini" | "openrouter" | "groq" | "cloudflare";
+export type VisionProvider = "gemini" | "openrouter" | "groq" | "cloudflare" | "ovh" | "zai";
 
 export interface VisionTier {
   /** Stable id — appears in logs, the dashboard and the API response. */
@@ -374,6 +381,100 @@ async function callCloudflareTier(model: string, request: VisionCallInput): Prom
 }
 
 /**
+ * OVHcloud AI Endpoints — OpenAI-compatible, and free *without an API key*
+ * (anonymous: 2 requests/minute per IP per model). The optional key only raises
+ * the rate limit, so the key is used when present and skipped when not.
+ */
+async function callOvhTier(model: string, request: VisionCallInput): Promise<VisionCallOutput> {
+  const apiKey = process.env.OVH_AI_ENDPOINTS_API_KEY;
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+
+  let res: Response;
+  try {
+    res = await fetch(`${OVH_BASE_URL}/chat/completions`, {
+      method: "POST",
+      headers,
+      signal: timeoutSignal(request.timeoutMs),
+      body: JSON.stringify({
+        model,
+        max_tokens: 2500,
+        temperature: 0.3,
+        messages: toOpenAIMessages(request),
+      }),
+    });
+  } catch (error) {
+    throw new VisionProviderError("error", error instanceof Error ? error.message : String(error));
+  }
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = (data as { error?: { message?: string } })?.error?.message;
+    throw new VisionProviderError(
+      res.status === 429 ? "rate_limited" : res.status === 402 ? "quota_exhausted" : "error",
+      message ?? `OVHcloud HTTP ${res.status}`,
+      { status: res.status, retryAfterMs: parseRetryAfterMs(res.headers.get("retry-after")) }
+    );
+  }
+
+  const text = (data as { choices?: Array<{ message?: { content?: string } }> })?.choices?.[0]?.message
+    ?.content;
+  if (!text) throw new VisionProviderError("error", "OVHcloud returned an empty completion");
+
+  return {
+    text,
+    tokensUsed: (data as { usage?: { total_tokens?: number } })?.usage?.total_tokens ?? 0,
+  };
+}
+
+/** Z.ai (Zhipu) — GLM-4.6V-Flash is priced free on the international platform. */
+async function callZaiTier(model: string, request: VisionCallInput): Promise<VisionCallOutput> {
+  const apiKey = process.env.ZAI_API_KEY;
+  if (!apiKey) throw new VisionProviderError("no_key", "ZAI_API_KEY is not set");
+
+  let res: Response;
+  try {
+    res = await fetch(`${ZAI_BASE_URL}/chat/completions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      signal: timeoutSignal(request.timeoutMs),
+      body: JSON.stringify({
+        model,
+        max_tokens: 2500,
+        temperature: 0.3,
+        messages: toOpenAIMessages(request),
+      }),
+    });
+  } catch (error) {
+    throw new VisionProviderError("error", error instanceof Error ? error.message : String(error));
+  }
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = (data as { error?: { message?: string } })?.error?.message;
+    const detail = (message ?? "").toLowerCase();
+    throw new VisionProviderError(
+      detail.includes("quota") || detail.includes("balance") || res.status === 402
+        ? "quota_exhausted"
+        : res.status === 429
+          ? "rate_limited"
+          : "error",
+      message ?? `Z.ai HTTP ${res.status}`,
+      { status: res.status, retryAfterMs: parseRetryAfterMs(res.headers.get("retry-after")) }
+    );
+  }
+
+  const text = (data as { choices?: Array<{ message?: { content?: string } }> })?.choices?.[0]?.message
+    ?.content;
+  if (!text) throw new VisionProviderError("error", "Z.ai returned an empty completion");
+
+  return {
+    text,
+    tokensUsed: (data as { usage?: { total_tokens?: number } })?.usage?.total_tokens ?? 0,
+  };
+}
+
+/**
  * The ladder, ordered best → good. Keep this list short and honest: every rung
  * costs a key, a timeout slot and a budget to maintain.
  *
@@ -391,6 +492,17 @@ async function callCloudflareTier(model: string, request: VisionCallInput): Prom
  *                          (10k neurons/day) that survives other providers' caps.
  */
 export function getVisionLadder(): VisionTier[] {
+  return buildVisionCandidates()
+    .filter((tier) => guardModel(tier.provider, tier.model, `vision rung ${tier.id}`) !== null)
+    .sort((a, b) => b.quality - a.quality);
+}
+
+/**
+ * Every rung the config *asks* for, before the free-only guard removes any.
+ * The dashboard uses this to show which env override got refused; callers that
+ * actually want to send requests must use `getVisionLadder()`.
+ */
+export function buildVisionCandidates(): VisionTier[] {
   const ladder: VisionTier[] = [
     {
       id: "gemini-flash",
@@ -437,7 +549,48 @@ export function getVisionLadder(): VisionTier[] {
     call: (request) => callGeminiTier(GEMINI_VISION_BULK_MODEL, request),
   };
 
+  // OVHcloud is free without a key, so it is always "configured"; the optional
+  // key only lifts the anonymous 2 RPM/IP limit.
+  const ovh: VisionTier[] = [OVH_VISION_MODEL, OVH_VISION_FALLBACK_MODEL]
+    .filter((model, index, all) => model && all.indexOf(model) === index)
+    .map((model, index) => ({
+      id: index === 0 ? "ovh-qwen-vl" : `ovh-vl-${index + 1}`,
+      label: `OVHcloud ${model}`,
+      quality: index === 0 ? 0.88 : 0.72,
+      provider: "ovh" as VisionProvider,
+      model,
+      budgetKey: "ovh",
+      budget: FREE_BUDGETS.ovh,
+      supportsImage: true,
+      requires: [], // anonymous access works with no key at all
+      call: (request) => callOvhTier(model, request),
+    }));
+
   const tail: VisionTier[] = [
+    {
+      id: "groq-qwen-vl",
+      label: "Groq Qwen3.8-27B (vision)",
+      quality: 0.84,
+      provider: "groq",
+      model: GROQ_VISION_MODEL,
+      budgetKey: "groq",
+      budget: FREE_BUDGETS.groq,
+      supportsImage: true,
+      requires: ["GROQ_API_KEY"],
+      call: (request) => callGroqTier(GROQ_VISION_MODEL, request),
+    },
+    {
+      id: "zai-glm-vision",
+      label: "Z.ai GLM-4.6V-Flash",
+      quality: 0.75,
+      provider: "zai",
+      model: ZAI_VISION_MODEL,
+      budgetKey: "zai",
+      budget: FREE_BUDGETS.zai,
+      supportsImage: true,
+      requires: ["ZAI_API_KEY"],
+      call: (request) => callZaiTier(ZAI_VISION_MODEL, request),
+    },
     {
       id: "groq-gpt-oss",
       label: "Groq gpt-oss-20b (text)",
@@ -466,7 +619,7 @@ export function getVisionLadder(): VisionTier[] {
 
   // Sorting by quality keeps the documented order in one place: the rung
   // definitions above only carry a score, never an index.
-  return [...ladder, bulk, ...tail].sort((a, b) => b.quality - a.quality);
+  return [...ladder, ...ovh, bulk, ...tail];
 }
 
 // ── Session ─────────────────────────────────────────────────────────────────
@@ -548,6 +701,14 @@ export function createVisionSession(request: VisionRequest): VisionSession {
             latencyMs: 0,
           });
           continue;
+        }
+
+        // Our own global ceiling, independent of any provider: bounds total
+        // provider calls per UTC day across every feature (see FREE_BUDGETS.global).
+        const global = claimBudget("global", FREE_BUDGETS.global);
+        if (!global.allowed) {
+          attempts.push({ ...baseReport(tier), ok: false, skipped: "rpd", latencyMs: 0, message: "global daily cap" });
+          return null;
         }
 
         const startedAt = Date.now();

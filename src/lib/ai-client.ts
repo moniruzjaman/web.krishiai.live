@@ -12,6 +12,7 @@
 
 import {
   AI_REQUEST_TIMEOUT_MS,
+  GEMINI_MODEL,
   GROQ_MODEL,
   OPENROUTER_CHAT_MODEL,
   freeBudgetFor,
@@ -19,6 +20,7 @@ import {
 } from './ai-models'
 import { generateGeminiContent } from './ai/gemini'
 import { claimBudget, noteBudgetOutcome } from './ai/provider-budget'
+import { guardModel } from './ai/free-only'
 
 export interface AIMessage {
   role: 'system' | 'user' | 'assistant'
@@ -268,6 +270,13 @@ const PROVIDER_IMPLS: Record<ProviderKey, (m: AIMessage[], o: AICallOptions) => 
   gateway: callKrishiGateway,
 }
 
+/** Model each provider will call — checked against the free-only policy first. */
+const PROVIDER_MODEL: Record<Exclude<ProviderKey, 'gateway'>, string> = {
+  gemini: GEMINI_MODEL,
+  openrouter: OPENROUTER_CHAT_MODEL,
+  groq: GROQ_MODEL,
+}
+
 /** Env var that enables each provider (checked before spending its budget). */
 const PROVIDER_KEY_ENV: Record<Exclude<ProviderKey, 'gateway'>, string> = {
   gemini: 'GEMINI_API_KEY',
@@ -323,6 +332,15 @@ export async function callAI(
       continue
     }
     if (budgetKey) {
+      const model = PROVIDER_MODEL[budgetKey]
+      if (!guardModel(budgetKey, model, `${options.feature} via ${key}`)) continue
+
+      const globalDecision = claimBudget('global', freeBudgetFor('global'))
+      if (!globalDecision.allowed) {
+        console.warn('[ai] Global free-call ceiling reached for today')
+        break
+      }
+
       const decision = claimBudget(budgetKey, freeBudgetFor(budgetKey))
       if (!decision.allowed) {
         console.warn('[ai] Skipping', key, '— free budget', decision.reason)

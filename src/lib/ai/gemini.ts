@@ -16,6 +16,7 @@
  */
 
 import { AI_REQUEST_TIMEOUT_MS, GEMINI_MODEL, timeoutSignal } from "@/lib/ai-models";
+import { checkModelAllowed } from "@/lib/ai/free-only";
 
 export interface GeminiPart {
   text?: string;
@@ -37,7 +38,7 @@ export interface GeminiCallOptions {
   model?: string;
 }
 
-export type GeminiFailureReason = "no_key" | "http" | "empty" | "network";
+export type GeminiFailureReason = "no_key" | "policy" | "http" | "empty" | "network";
 
 export type GeminiOutcome =
   | { ok: true; text: string; tokensUsed: number; model: string }
@@ -80,6 +81,13 @@ export function extractGeminiText(data: unknown): string {
 export async function generateGeminiContent(options: GeminiCallOptions): Promise<GeminiOutcome> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return { ok: false, reason: "no_key" };
+
+  // Free-only policy: a paid Gemini model (Pro/Imagen/Veo) smuggled in through an
+  // env override is refused here rather than billed. See ai/free-only.ts.
+  const policy = checkModelAllowed("gemini", options.model ?? GEMINI_MODEL);
+  if (!policy.allowed) {
+    return { ok: false, reason: "policy", message: policy.reason };
+  }
 
   const { url, body } = buildGeminiRequest(options);
 

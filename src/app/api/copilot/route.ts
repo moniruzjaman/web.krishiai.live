@@ -71,7 +71,10 @@ export async function POST(req: NextRequest) {
     // Chat spends the same free Gemini project quota as crop-disease diagnosis,
     // so it claims from the shared ledger and degrades to the offline reply
     // rather than using up the analyzer's last requests.
-    if (!claimBudget("gemini", freeBudgetFor("gemini")).allowed) {
+    if (
+      !claimBudget("global", freeBudgetFor("global")).allowed ||
+      !claimBudget("gemini", freeBudgetFor("gemini")).allowed
+    ) {
       return json({
         ok: true,
         text: "দুঃখিত, আজকের ফ্রি এপিআই কোটা শেষ। আগামীকাল আবার চেষ্টা করুন, অথবা ফসল ক্যালেন্ডার ও বাজার মূল্য দেখুন।",

@@ -14,11 +14,19 @@ Implementation: `src/lib/ai/vision.ts` (order + adapters),
 |---|---|---|---|---|---|
 | 1 | `gemini-flash` | Google Gemini | `gemini-3.5-flash` (`GEMINI_VISION_MODEL`) | yes | 4 req/min · 16 req/day |
 | 2 | `openrouter-nemotron-vl` | OpenRouter `:free` | `nvidia/nemotron-3.5-super-vl:free` (`OPENROUTER_FREE_VISION_MODELS`) | yes | 15 req/min · 40 req/day **shared** |
-| 3 | `gemini-flash-lite` | Google Gemini | `gemini-3.5-flash-lite` (`GEMINI_VISION_BULK_MODEL`) | yes | 12 req/min · 450 req/day |
-| 4 | `openrouter-free-vl-2` | OpenRouter `:free` | `google/gemma-4-31b-it:free` | yes | same OpenRouter pool |
-| 5 | `openrouter-free-vl-3` | OpenRouter `:free` | `google/gemma-4-26b-a4b-it:free` | yes | same OpenRouter pool |
-| 6 | `groq-gpt-oss` | Groq | `openai/gpt-oss-20b` (`GROQ_MODEL`) | **no** | 8 req/min · 80 req/day |
-| 7 | `cloudflare-llama-vision` | Cloudflare Workers AI | `@cf/meta/llama-3.2-11b-vision-instruct` | yes | 6 req/min · 55 req/day |
+| 3 | `ovh-qwen-vl` | **OVHcloud (no key)** | `qwen-3-5-397b` (`OVH_VISION_MODEL`) | yes | 2 req/min/IP · 120 req/day |
+| 4 | `groq-qwen-vl` | **Groq** | `qwen/qwen3.8-27b` (`GROQ_VISION_MODEL`) | yes | 8 req/min · 80 req/day (shared with text) |
+| 5 | `openrouter-free-vl-2` | OpenRouter `:free` | `google/gemma-4-31b-it:free` | yes | same OpenRouter pool |
+| 6 | `gemini-flash-lite` | Google Gemini | `gemini-3.5-flash-lite` (`GEMINI_VISION_BULK_MODEL`) | yes | 12 req/min · 450 req/day |
+| 7 | `openrouter-free-vl-3` | OpenRouter `:free` | `google/gemma-4-26b-a4b-it:free` | yes | same OpenRouter pool |
+| 8 | `zai-glm-vision` | **Z.ai** | `glm-4.6v-flash` (`ZAI_VISION_MODEL`) | yes | 3 req/min · 60 req/day |
+| 9 | `ovh-vl-2` | OVHcloud (no key) | `qwen-2-5-vl-72b-instruct` | yes | same OVH key, separate per-model limit |
+| 10 | `groq-gpt-oss` | Groq | `openai/gpt-oss-20b` (`GROQ_MODEL`) | **no** | shared with rung 4 |
+| 11 | `cloudflare-llama-vision` | Cloudflare Workers AI | `@cf/meta/llama-3.2-11b-vision-instruct` | yes | 6 req/min · 55 req/day |
+
+All rungs also share **one global ceiling of 800 provider calls/day**
+(`AI_GLOBAL_FREE_RPD`), so a bug, retry storm or traffic spike cannot multiply
+spend. Cost and terms analysis for these choices: `docs/FREE-TIER-RISK.md`.
 
 Ordering rationale:
 
@@ -29,15 +37,25 @@ Ordering rationale:
    Gemma rungs below it are *interchangeable attempts inside that same pool* —
    they exist because the free list rotates (Qwen, Llama 3.3 and Gemma 3 all left
    it during 2026) and one dead model should not dead-end the analyzer.
-3. **Gemini Flash-Lite** is the workhorse: same vision capability, ~25× the
-   daily requests of Flash. Once the two top tiers are spent, nearly all traffic
+3. **OVHcloud** runs big vision models **without an API key** (anonymous 2 RPM/IP)
+   and does not store request data. It is the only rung that works on a fresh
+   deployment with zero secrets configured.
+4. **Groq's Qwen3.8-27B** is the free plan's only multimodal model (preview) and
+   shares Groq's 100 req/day organisation budget with the text tiebreaker.
+5. **Gemini Flash-Lite** is the workhorse: same vision capability, ~25× the
+   daily requests of Flash. Once the top tiers are spent, nearly all traffic
    lands here.
-4. **Groq** is text-only (its free catalogue has no vision models any more) so it
-   is skipped whenever a photo is attached, and used for text-only reports or as
-   the tiebreaker.
-5. **Cloudflare Workers AI** is the weakest vision model but has an independent
-   free pool (10,000 neurons/day ≈ 55–60 image analyses), which keeps the
-   analyzer answering on a day when every other free quota is gone.
+6. **Z.ai GLM-4.6V-Flash** is free with no training on API inputs — a privacy-
+   friendlier rung than the big free tiers.
+7. **Cloudflare Workers AI** is the weakest vision model but has an independent
+   free pool (10,000 neurons/day ≈ 55 image analyses), which keeps the analyzer
+   answering on a day when every other free quota is gone.
+
+**Free-only guard:** every rung's model ID is checked by
+`src/lib/ai/free-only.ts` before it can be called — an OpenRouter model without
+`:free`, a Gemini Pro/Imagen/Veo, or a Cloudflare frontier model is refused
+(and logged) instead of being billed. `AI_ALLOW_PAID=true` disables the guard
+once you deliberately move to a paid plan.
 
 Local budgets are set **below** the published caps on purpose — see
 "Limitations".

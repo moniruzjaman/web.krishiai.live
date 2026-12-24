@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetBudgets, claimBudget } from "./provider-budget";
+import { checkModelAllowed } from "./free-only";
 import {
+  buildVisionCandidates,
   createVisionSession,
   describeVisionLadder,
   getVisionLadder,
@@ -44,7 +46,8 @@ describe("getVisionLadder", () => {
     for (const rung of ladder) {
       expect(rung.budget.requestsPerDay).toBeGreaterThan(0);
       expect(rung.budget.requestsPerMinute).toBeGreaterThan(0);
-      expect(rung.requires.length).toBeGreaterThan(0);
+      // Rungs need an env key, except keyless ones (OVHcloud anonymous access).
+      if (rung.requires.length === 0) expect(rung.provider).toBe("ovh");
     }
   });
 
@@ -52,6 +55,18 @@ describe("getVisionLadder", () => {
     const ladder = getVisionLadder();
     expect(ladder[0].id).toBe("gemini-flash");
     expect(ladder[ladder.length - 1].id).toBe("cloudflare-llama-vision");
+  });
+
+  it("offers several independent free vision providers, including keyless OVHcloud", () => {
+    const ladder = getVisionLadder();
+    const ids = ladder.map((rung) => rung.id);
+    expect(ids).toEqual(expect.arrayContaining(["groq-qwen-vl", "ovh-qwen-vl", "zai-glm-vision"]));
+    const ovh = ladder.find((rung) => rung.id === "ovh-qwen-vl");
+    expect(ovh?.requires).toEqual([]);
+    expect(ovh?.supportsImage).toBe(true);
+    // Groq's vision rung must accept images, unlike its text rung.
+    expect(ladder.find((rung) => rung.id === "groq-qwen-vl")?.supportsImage).toBe(true);
+    expect(ladder.find((rung) => rung.id === "groq-gpt-oss")?.supportsImage).toBe(false);
   });
 
   it("gives every OpenRouter free vision model its own rung on one shared budget", () => {
@@ -237,5 +252,20 @@ describe("hasInlineImage", () => {
         },
       ])
     ).toBe(true);
+  });
+});
+
+describe("buildVisionCandidates (free-only guard view)", () => {
+  it("only lets free models into the ladder that gets called", () => {
+    // Model IDs are read from env at module load, so the guard is exercised here
+    // through the model IDs the app actually ships with.
+    const candidates = buildVisionCandidates();
+    const ladder = getVisionLadder();
+
+    expect(candidates.length).toBeGreaterThanOrEqual(ladder.length);
+    for (const rung of ladder) {
+      expect(checkModelAllowed(rung.provider, rung.model).allowed).toBe(true);
+    }
+    expect(ladder.map((rung) => rung.model)).not.toContain("google/gemini-3.5-flash-preview-05-20");
   });
 });

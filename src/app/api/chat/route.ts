@@ -98,8 +98,11 @@ async function callGeminiMultimodal(
 
   if (geminiContents.length === 0) return null;
 
-  // Shared free Gemini project quota — see ai/provider-budget.ts.
-  if (!claimBudget("gemini", freeBudgetFor("gemini")).allowed) {
+  // Shared free Gemini project quota + global ceiling — see ai/provider-budget.ts.
+  if (
+    !claimBudget("global", freeBudgetFor("global")).allowed ||
+    !claimBudget("gemini", freeBudgetFor("gemini")).allowed
+  ) {
     console.warn("[chat/multimodal] Gemini free budget exhausted");
     return null;
   }

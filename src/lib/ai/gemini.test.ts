@@ -129,6 +129,16 @@ describe("generateGeminiContent", () => {
     });
   });
 
+  it("refuses a paid Gemini model before spending a request", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    const outcome = await generateGeminiContent({
+      contents: [{ role: "user", parts: [{ text: "hi" }] }],
+      model: "gemini-3.5-pro",
+    });
+    expect(outcome).toMatchObject({ ok: false, reason: "policy" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("treats an empty candidate list as a failure, not a blank answer", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-key");
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ candidates: [] }), { status: 200 }));

@@ -25,10 +25,18 @@
 | - | ----------- | ------ | ------ | ----- |
 | ১ | **Gemini Flash** | `gemini-3.5-flash` | ৪/মিনিট · ১৬/দিন | সবচেয়ে শক্তিশালী ভিশন+রিজনিং, সবচেয়ে কম কোটা |
 | ২ | **OpenRouter `:free`** | `nemotron-3.5-super-vl:free` | ১৫/মিনিট · ৪০/দিন (শেয়ার্ড) | ১২০B ভিশন-ল্যাঙ্গুয়েজ মডেল |
-| ৩ | **Gemini Flash-Lite** | `gemini-3.5-flash-lite` | ১২/মিনিট · ৪৫০/দিন | মূল কর্মী — বেশি কোটা, ভালো ভিশন |
-| ৪-৫ | **OpenRouter `:free`** | `gemma-4-31b` / `gemma-4-26b` | একই OpenRouter পুল | ফ্রি লিস্ট রোটেট হলে বিকল্প |
-| ৬ | **Groq** | `openai/gpt-oss-20b` | ৮/মিনিট · ৮০/দিন | শুধু টেক্সট — টাইব্রেকার |
+| ৩ | **OVHcloud (কী ছাড়াই)** | `qwen-3-5-397b` | ২/মিনিট প্রতি IP · ১২০/দিন | সাইনআপ ছাড়াই চলে, ডেটা সংরক্ষণ করে না |
+| ৪ | **Groq** | `qwen/qwen3.8-27b` | ৮/মিনিট · ৮০/দিন | Groq-এর একমাত্র ফ্রি ভিশন মডেল |
+| ৫ | **Gemini Flash-Lite** | `gemini-3.5-flash-lite` | ১২/মিনিট · ৪৫০/দিন | মূল কর্মী — বেশি কোটা, ভালো ভিশন |
+| ৬ | **Z.ai** | `glm-4.6v-flash` | ৩/মিনিট · ৬০/দিন | ফ্রি, ইনপুট ট্রেনিং করে না |
 | ৭ | **Cloudflare Workers AI** | `llama-3.2-11b-vision` | ৬/মিনিট · ৫৫/দিন | সবচেয়ে দুর্বল ভিশন, কিন্তু স্বতন্ত্র ফ্রি পুল |
+
+> সব স্তর মিলে **দিনে সর্বোচ্চ ৮০০ প্রোভাইডার কল** (`AI_GLOBAL_FREE_RPD`) — কোনো
+> বাগ বা ট্রাফিক স্পাইকই খরচ বাড়াতে পারবে না। খরচ ও শর্তাবলির পূর্ণ বিশ্লেষণ:
+> [`docs/FREE-TIER-RISK.md`](docs/FREE-TIER-RISK.md) |
+
+- **ফ্রি-ওনলি গার্ড:** `:free` ছাড়া OpenRouter মডেল, Gemini Pro/Imagen/Veo বা
+  Cloudflare-এর ফ্রন্টিয়ার মডেল env দিয়ে বসালেও কল হবে না (`src/lib/ai/free-only.ts`)।
 
 > বিস্তারিত (ক্রম নির্ধারণের কারণ, কোটা লেজার, env ওভাররাইড, সীমাবদ্ধতা):
 > [`docs/VISION-LADDER.md`](docs/VISION-LADDER.md)
@@ -214,6 +222,9 @@ npm run lint           # eslint
 | `GEMINI_MODEL` / `OPENROUTER_*_MODEL` / `GROQ_MODEL` | ঐচ্ছিক | মডেল আইডি ওভাররাইড |
 | `*_FREE_RPM` / `*_FREE_RPD` | ঐচ্ছিক | ফ্রি-টায়ার কোটা বাজেট (ভিশন ল্যাডার) |
 | `CF_ACCOUNT_ID` / `CF_API_TOKEN` | ঐচ্ছিক | Cloudflare Workers AI (শেষ ভিশন স্তর) |
+| `OVH_AI_ENDPOINTS_API_KEY` | ঐচ্ছিক | OVHcloud (কী ছাড়াও প্রতি IP ২/মিনিট চলে) |
+| `ZAI_API_KEY` | ঐচ্ছিক | Z.ai GLM-4.6V-Flash (ফ্রি ভিশন) |
+| `AI_ALLOW_PAID` | ঐচ্ছিক | `true` করলে ফ্রি-ওনলি গার্ড বন্ধ (পেইড প্ল্যানে যাওয়ার পর) |
 
 > **ডাটাবেস সেটআপ:** `src/lib/supabase/schema.sql` Supabase SQL এডিটরে চালান। ফাইলটি
 > পুনরায় চালানো নিরাপদ (idempotent) এবং এতে RLS, কোটা লিমিট ও নতুন ইউজারের
@@ -227,6 +238,7 @@ npm run lint           # eslint
 
 - [`docs/API.md`](docs/API.md) — শেয়ার্ড `/api/v1/*` কনট্রাক্ট ও অন্যান্য এন্ডপয়েন্ট
 - [`docs/VISION-LADDER.md`](docs/VISION-LADDER.md) — ফ্রি-টায়ার ভিশন অর্কেস্ট্রেশন, কোটা বাজেট ও টিউনিং
+- [`docs/FREE-TIER-RISK.md`](docs/FREE-TIER-RISK.md) — খরচ/কোটা ঝুঁকি, কোন ফ্রি প্রোভাইডার প্রোডাকশনে নিষিদ্ধ, মনিটরিং চেকলিস্ট
 - [`SECURITY.md`](SECURITY.md) — দুর্বলতা রিপোর্ট করার প্রক্রিয়া ও সিকিউরিটি নোট
 - `src/lib/supabase/schema.sql` — ডাটাবেস স্কিমা, RLS পলিসি, কোটা লিমিট
 

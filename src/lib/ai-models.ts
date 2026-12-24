@@ -74,6 +74,31 @@ export const OPENROUTER_TEXT_MODEL = envOr(
  */
 export const GROQ_MODEL = envOr("GROQ_MODEL", "openai/gpt-oss-20b");
 
+/**
+ * Groq — free vision tier. Groq's free catalogue has exactly one multimodal
+ * model (Qwen3.8-27B, preview); it shares the same 10 RPM / 100 RPD org budget
+ * as the text models.
+ */
+export const GROQ_VISION_MODEL = envOr("GROQ_VISION_MODEL", "qwen/qwen3.8-27b");
+
+/**
+ * OVHcloud AI Endpoints — free, EU-hosted, and usable **without an API key**
+ * (anonymous: 2 requests/min per IP per model, no daily cap published). Big
+ * vision models (Qwen3.5-397B-A17B, Qwen2.5-VL-72B, Mistral-Small-3.2) that
+ * would otherwise be out of reach on a free plan.
+ */
+export const OVH_BASE_URL = envOr("OVH_BASE_URL", "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1");
+export const OVH_VISION_MODEL = envOr("OVH_VISION_MODEL", "qwen-3-5-397b");
+export const OVH_VISION_FALLBACK_MODEL = envOr("OVH_VISION_FALLBACK_MODEL", "qwen-2-5-vl-72b-instruct");
+
+/**
+ * Z.ai (Zhipu) — GLM-4.6V-Flash is priced Free on the international platform and
+ * accepts images/video. Rate limits for free models are unpublished, so the
+ * local budget is deliberately small.
+ */
+export const ZAI_BASE_URL = envOr("ZAI_BASE_URL", "https://api.z.ai/api/paas/v4");
+export const ZAI_VISION_MODEL = envOr("ZAI_VISION_MODEL", "glm-4.6v-flash");
+
 /** Cloudflare Workers AI — last-resort vision tier (free: 10k neurons/day). */
 export const CLOUDFLARE_VISION_MODEL = envOr(
   "CLOUDFLARE_VISION_MODEL",
@@ -99,9 +124,17 @@ export const AI_REQUEST_TIMEOUT_MS = envNumber("AI_REQUEST_TIMEOUT_MS", 8_000);
  * Published caps (checked December 2026):
  *   Gemini Flash       5 RPM /  20 RPD    Gemini Flash-Lite  15 RPM / 500 RPD
  *   OpenRouter :free  20 RPM /  50 RPD¹   Groq free          10 RPM / 100 RPD
- *   Cloudflare AI     —           10k neurons/day (≈60 vision calls)
+ *   Cloudflare AI     —           10k neurons/day (≈55 vision calls)
+ *   OVHcloud anon      2 RPM / IP / model, no published daily cap
+ *   Z.ai GLM-4.6V-Flash  unpublished (1 concurrent reported)
  *   ¹ 1,000 RPD once the account has bought $10 of credits — raise
  *     OPENROUTER_FREE_RPD (and OPENROUTER_FREE_RPM) if that applies.
+ *
+ * `global` is our own ceiling, not a provider's: it bounds the total number of
+ * provider calls per UTC day across every feature, so no bug, retry storm or
+ * traffic spike can multiply spend. Even in the worst case (billing accidentally
+ * enabled on every account) the daily cost stays in single-digit dollars —
+ * see docs/FREE-TIER-RISK.md.
  */
 export const FREE_BUDGETS = {
   gemini: {
@@ -124,9 +157,31 @@ export const FREE_BUDGETS = {
     requestsPerMinute: envNumber("CLOUDFLARE_VISION_RPM", 6),
     requestsPerDay: envNumber("CLOUDFLARE_VISION_RPD", 55),
   },
+  ovh: {
+    // Anonymous access is 2 RPM per IP per model — this is the strictest free
+    // limit in the ladder, so it stays at the published number, not below it.
+    requestsPerMinute: envNumber("OVH_FREE_RPM", 2),
+    requestsPerDay: envNumber("OVH_FREE_RPD", 120),
+  },
+  zai: {
+    requestsPerMinute: envNumber("ZAI_FREE_RPM", 3),
+    requestsPerDay: envNumber("ZAI_FREE_RPD", 60),
+  },
+  global: {
+    requestsPerMinute: envNumber("AI_GLOBAL_FREE_RPM", 60),
+    requestsPerDay: envNumber("AI_GLOBAL_FREE_RPD", 800),
+  },
 } as const;
 
-export type FreeBudgetKey = "gemini" | "gemini-bulk" | "openrouter" | "groq" | "cloudflare";
+export type FreeBudgetKey =
+  | "gemini"
+  | "gemini-bulk"
+  | "openrouter"
+  | "groq"
+  | "cloudflare"
+  | "ovh"
+  | "zai"
+  | "global";
 
 const BUDGET_BY_KEY: Record<FreeBudgetKey, { requestsPerMinute: number; requestsPerDay: number }> = {
   gemini: FREE_BUDGETS.gemini,
@@ -134,6 +189,9 @@ const BUDGET_BY_KEY: Record<FreeBudgetKey, { requestsPerMinute: number; requests
   openrouter: FREE_BUDGETS.openrouter,
   groq: FREE_BUDGETS.groq,
   cloudflare: FREE_BUDGETS.cloudflare,
+  ovh: FREE_BUDGETS.ovh,
+  zai: FREE_BUDGETS.zai,
+  global: FREE_BUDGETS.global,
 };
 
 /** Look up a provider's free budget by ledger key (see ai/provider-budget.ts). */
