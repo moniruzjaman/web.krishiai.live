@@ -12,41 +12,38 @@
 | DAM Live | `market.dam.gov.bd/api/commodity-price` | `/api/market` | DAM reference + seasonal simulation |
 | .gov.bd RSS | DAE/BRRI/BARI/BADC/MoA/BMD feeds | `/api/news` | Curated seasonal advisories |
 | FAO/IRRI/IFPRI RSS | Various international feeds | `/api/news` intlHeadlines | Curated seasonal |
-| CORS Proxies | allorigins.win, corsproxy.io | `/api/news`, `/api/market` | Direct fetch |
+| CORS Proxies | allorigins.win, corsproxy.io | `/api/news`, `/api/market` — origin fetched first, proxy only as fallback | Direct fetch |
 
-## AI Providers (Cloudflare Workers AI Primary)
+## AI Providers (all free tiers)
 
-| Provider | How Used | Key Required | Priority |
-|----------|----------|-------------|----------|
-| **Cloudflare Workers AI** (Llama 3 8B) | `/api/chat`, `/api/crop-database`, `/api/soil-analysis`, `/api/diagnose`, `/api/news` bulletin | Built-in token in `cloudflareAI.ts` | **Primary for all AI** |
-| z-ai-web-dev-sdk (chat) | `/api/chat`, `/api/crop-database`, `/api/soil-analysis`, `/api/news` | No (built-in) | Fallback |
-| z-ai-web-dev-sdk (VLM) | `/api/diagnose` vision | No (built-in) | 1st in waterfall |
-| Gemini 2.5 Flash | `/api/diagnose` | `GEMINI_API_KEY` env | 3rd in waterfall |
-| OpenRouter Qwen-VL | `/api/diagnose` | `OPENROUTER_API_KEY` env | 4th in waterfall |
-| Groq Llama 4 Scout | `/api/diagnose` | `GROQ_API_KEY` env | 5th in waterfall |
-| z-ai-web-dev-sdk (text) | `/api/diagnose` | No (built-in) | 6th in waterfall |
+Everything runs on free plans; the order is chosen to spend the scarce strong
+quota first. Source of truth: `src/lib/ai-models.ts` (models + budgets),
+`src/lib/ai/vision.ts` (ladder), `docs/VISION-LADDER.md` (rationale + limits).
 
-### Cloudflare Workers AI Configuration
+### Crop-disease vision ladder (`/api/diagnose`, best → good)
 
-- **Account ID**: Set via `CF_ACCOUNT_ID` env var
-- **API Token**: Set via `CF_API_TOKEN` env var (must be added in Vercel dashboard)
-- **Models**: `@cf/meta/llama-3-8b-instruct` (default), `@cf/mistral/mistral-7b-instruct`, `@cf/meta/llama-3-70b-instruct`
-- **Utility**: `callCloudflareAI()` (full response), `cfAIChat()` (simple system+user), `cfAIChatFull()` (chat with history)
-- **Timeout**: 15s default, configurable per call
-- **Fallback**: If env vars not set, throws error and routes fall through to z-ai-web-dev-sdk
+| # | Provider | Model | Kept free budget | Notes |
+|---|----------|-------|------------------|-------|
+| 1 | Gemini | `gemini-3.5-flash` | 4/min · 16/day | strongest vision + reasoning |
+| 2 | OpenRouter `:free` | `nvidia/nemotron-3.5-super-vl:free` | 15/min · 40/day (shared) | 120B VL MoE |
+| 3 | Gemini | `gemini-3.5-flash-lite` | 12/min · 450/day | workhorse |
+| 4-5 | OpenRouter `:free` | `google/gemma-4-31b-it:free`, `google/gemma-4-26b-a4b-it:free` | same OpenRouter pool | survive free-list rotation |
+| 6 | Groq | `openai/gpt-oss-20b` | 8/min · 80/day | text only (skipped with a photo) |
+| 7 | Cloudflare Workers AI | `@cf/meta/llama-3.2-11b-vision-instruct` | 6/min · 55/day | weakest vision, independent pool |
 
-## Fallback Chain for Diagnosis
+Below that: the offline CABI engine (`src/lib/cabi/`), which needs no provider at
+all and is what a farmer still gets when every free quota is gone.
+
+### Text waterfall (`/api/chat`, `/api/copilot`, `/api/ai-client`)
 
 ```
-1. z-ai-vlm (GLM-4V-Plus, vision)     → best for image analysis
-2. CF Workers AI (Llama 3 8B, text)    → primary text diagnosis
-3. Gemini 2.5 Flash (vision)           → if env key set
-4. OpenRouter Qwen-VL (vision)         → if env key set
-5. Groq Llama 4 Scout (text-only)      → if env key set
-6. z-ai-text (GLM text)                → text-only fallback
-7. Offline CABI Engine                 → pure algorithmic, no API
-8. Emergency Regex                     → keyword matching, always available
+Gemini (GEMINI_MODEL) → OpenRouter :free text → Groq gpt-oss → KrishiGateway (chat only) → offline text
 ```
+
+Every outbound call first claims from the shared free-quota ledger
+(`src/lib/ai/provider-budget.ts`): per-minute window, per-day allowance, cooldown
+after a 429, write-off for the day when the 429 names the daily cap. Chat and the
+analyzer share the same ledger because they share the same project quotas.
 
 ## Simulated Data (No External API)
 
@@ -63,9 +60,12 @@
 |----------|---------|----------|
 | `CF_ACCOUNT_ID` | Cloudflare Workers AI account ID | Yes (for CF AI) |
 | `CF_API_TOKEN` | Cloudflare Workers AI API token | Yes (for CF AI) |
-| `GEMINI_API_KEY` | Gemini diagnosis fallback | No |
-| `GROQ_API_KEY` | Groq diagnosis fallback | No |
-| `OPENROUTER_API_KEY` | OpenRouter diagnosis fallback | No |
+| `GEMINI_API_KEY` | Gemini rungs 1 + 3 (vision + text) | No |
+| `GROQ_API_KEY` | Groq rung 6 + tiebreaker (text only) | No |
+| `OPENROUTER_API_KEY` | OpenRouter rungs 2/4/5 (vision) + text | No |
+| `GEMINI_VISION_MODEL` / `GEMINI_VISION_BULK_MODEL` | rung 1 / rung 3 model override | No |
+| `OPENROUTER_FREE_VISION_MODELS` | comma-separated rungs 2/4/5 | No |
+| `*_FREE_RPM` / `*_FREE_RPD` | free-quota budgets per provider | No |
 | `DATABASE_URL` | SQLite path (unused in prod) | No |
 
 ## Caching Layers

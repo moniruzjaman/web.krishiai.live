@@ -9,6 +9,9 @@ import { handleOptions, corsNextResponse } from "@/lib/cors";
 import { getOrchestrationStats, getTaskRoutingMap } from "@/lib/openrouter";
 import { requireOperator } from "@/lib/require-auth";
 import { GEMINI_MODEL, GROQ_MODEL, OPENROUTER_CHAT_MODEL } from "@/lib/ai-models";
+import { buildVisionCandidates, describeVisionLadder } from "@/lib/ai/vision";
+import { getBudgetSnapshot } from "@/lib/ai/provider-budget";
+import { checkModelAllowed, paidModelsAllowed, type ModelProvider } from "@/lib/ai/free-only";
 import { APP_VERSION } from "@/lib/version";
 
 export async function OPTIONS(request: NextRequest) {
@@ -96,11 +99,31 @@ export async function GET(request: NextRequest) {
         downProviders: orchestration.downProviders,
         taskRoutingMap: routingMap,
       },
+      // Free-tier vision ladder: order, configuration and the remaining
+      // per-provider budget. Answers "why is the analyzer on the weakest model
+      // today?" without digging through logs.
+      vision: {
+        ladder: describeVisionLadder(),
+        budgets: getBudgetSnapshot(),
+      },
+      // Free-only policy: a non-empty `blocked` list means an env override is
+      // pointing at a paid model, which the app refuses to call.
+      policy: {
+        paidModelsAllowed: paidModelsAllowed(),
+        blocked: buildVisionCandidates()
+          .map((rung) => ({
+            id: rung.id,
+            model: rung.model,
+            verdict: checkModelAllowed(rung.provider as ModelProvider, rung.model),
+          }))
+          .filter((entry) => !entry.verdict.allowed)
+          .map(({ id, model, verdict }) => ({ id, model, reason: verdict.reason })),
+      },
       deployment: {
         platform: 'vercel',
         region: 'hkg1',
         framework: 'nextjs-16',
-        runtime: 'bun',
+        runtime: 'nodejs',
       },
     },
     { origin, methods: ['GET'], headers: { 'Cache-Control': 'private, no-store' } }

@@ -15,8 +15,12 @@ import {
   GEMINI_MODEL,
   GROQ_MODEL,
   OPENROUTER_CHAT_MODEL,
+  freeBudgetFor,
   timeoutSignal,
 } from './ai-models'
+import { generateGeminiContent } from './ai/gemini'
+import { claimBudget, noteBudgetOutcome } from './ai/provider-budget'
+import { guardModel } from './ai/free-only'
 
 export interface AIMessage {
   role: 'system' | 'user' | 'assistant'
@@ -81,59 +85,34 @@ export interface AIResponse {
 // ── Provider implementations ─────────────────────────────────────────────────
 
 async function callGemini(messages: AIMessage[], options: AICallOptions): Promise<AIResponse | null> {
-  const apiKey = process.env.GEMINI_API_KEY
-  if (!apiKey) return null
+  const systemMsg = messages.find((m) => m.role === 'system')
 
-  try {
-    const systemMsg = messages.find(m => m.role === 'system')
-    const userMsgs = messages.filter(m => m.role !== 'system')
-    
-    const contents = userMsgs.map(m => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content }]
-    }))
+  const outcome = await generateGeminiContent({
+    contents: messages
+      .filter((m) => m.role !== 'system')
+      .map((m) => ({
+        role: m.role === 'assistant' ? ('model' as const) : ('user' as const),
+        parts: [{ text: m.content }],
+      })),
+    systemInstruction: systemMsg?.content,
+    temperature: options.temperature ?? 0.7,
+    maxTokens: options.maxTokens ?? 1024,
+  })
 
-    // Key goes in the x-goog-api-key header — URL query strings leak into
-    // access logs, proxies and error messages.
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
-        // Abortable: without this a hung provider burned the whole route budget.
-        signal: timeoutSignal(AI_REQUEST_TIMEOUT_MS),
-        body: JSON.stringify({
-          contents,
-          systemInstruction: systemMsg ? { parts: [{ text: systemMsg.content }] } : undefined,
-          generationConfig: {
-            temperature: options.temperature ?? 0.7,
-            maxOutputTokens: options.maxTokens ?? 1024,
-          }
-        })
-      }
-    )
-
-    if (!res.ok) {
-      console.warn('[ai] Gemini failed:', res.status)
-      return null
+  if (!outcome.ok) {
+    if (outcome.reason !== 'no_key') {
+      console.warn('[ai] Gemini unavailable:', outcome.reason, outcome.status ?? '', outcome.message ?? '')
     }
-
-    const data = await res.json()
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || ''
-    
-    if (!text) return null
-
-    return {
-      text,
-      provider: 'Gemini',
-      providerKey: 'gemini',
-      model: GEMINI_MODEL,
-      tokensUsed: data?.usageMetadata?.totalTokenCount || 0,
-      quotaRemaining: 0 // filled by caller
-    }
-  } catch (e) {
-    console.warn('[ai] Gemini error:', e)
     return null
+  }
+
+  return {
+    text: outcome.text,
+    provider: 'Gemini',
+    providerKey: 'gemini',
+    model: outcome.model,
+    tokensUsed: outcome.tokensUsed,
+    quotaRemaining: 0, // filled by caller
   }
 }
 
@@ -291,6 +270,20 @@ const PROVIDER_IMPLS: Record<ProviderKey, (m: AIMessage[], o: AICallOptions) => 
   gateway: callKrishiGateway,
 }
 
+/** Model each provider will call — checked against the free-only policy first. */
+const PROVIDER_MODEL: Record<Exclude<ProviderKey, 'gateway'>, string> = {
+  gemini: GEMINI_MODEL,
+  openrouter: OPENROUTER_CHAT_MODEL,
+  groq: GROQ_MODEL,
+}
+
+/** Env var that enables each provider (checked before spending its budget). */
+const PROVIDER_KEY_ENV: Record<Exclude<ProviderKey, 'gateway'>, string> = {
+  gemini: 'GEMINI_API_KEY',
+  openrouter: 'OPENROUTER_API_KEY',
+  groq: 'GROQ_API_KEY',
+}
+
 /** Default waterfall: Gemini → OpenRouter → Groq → KrishiGateway (chat only). */
 function defaultChain(feature: string): ProviderKey[] {
   return feature === 'chat'
@@ -330,7 +323,35 @@ export async function callAI(
   const chain = requested && requested.length > 0 ? requested : defaultChain(options.feature)
 
   for (const key of chain) {
+    // The same free project quotas back both chat and crop-disease diagnosis,
+    // so chat has to claim from the shared ledger too — otherwise a chatty day
+    // silently spends the analyzer's last requests (see ai/provider-budget.ts).
+    const budgetKey = key === 'gateway' ? null : key
+    if (budgetKey && !process.env[PROVIDER_KEY_ENV[budgetKey]]) {
+      // No key configured: nothing to spend, nothing to try.
+      continue
+    }
+    if (budgetKey) {
+      const model = PROVIDER_MODEL[budgetKey]
+      if (!guardModel(budgetKey, model, `${options.feature} via ${key}`)) continue
+
+      const globalDecision = claimBudget('global', freeBudgetFor('global'))
+      if (!globalDecision.allowed) {
+        console.warn('[ai] Global free-call ceiling reached for today')
+        break
+      }
+
+      const decision = claimBudget(budgetKey, freeBudgetFor(budgetKey))
+      if (!decision.allowed) {
+        console.warn('[ai] Skipping', key, '— free budget', decision.reason)
+        continue
+      }
+    }
+
     const result = await PROVIDER_IMPLS[key](messages, options)
+    if (budgetKey) {
+      noteBudgetOutcome(budgetKey, { status: result ? 'ok' : 'error' })
+    }
     if (result) {
       // Log successful usage — best effort, errors are reported by logUsage itself.
       try {

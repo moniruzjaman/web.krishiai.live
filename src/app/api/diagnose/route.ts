@@ -4,10 +4,13 @@
  * Architecture: OFFLINE-FIRST + HYBRID AI FALLBACK
  *   Step 1: Run offline CABI diagnostic engine (instant, no network)
  *   Step 2: If confidence >= 70% → return offline result immediately
- *   Step 3: If confidence < 70% → hybrid consensus (Gemini + OpenRouter, Groq tiebreak)
+ *   Step 3: If confidence < 70% → free-tier vision ladder, best model first
+ *           (Gemini Flash → OpenRouter free VL → Gemini Flash-Lite → …), with a
+ *           second opinion from a different provider family and a Groq text
+ *           tiebreaker only when needed — see src/lib/ai/vision.ts
  *   Step 4: Return combined result with confidence level
  *
- * Total time: 0-8 seconds (well within Vercel's 10s hobby limit)
+ * Total time: 0-5s for the common case (one ladder rung), 0-14s worst case
  *
  * Request formats:
  *   - { messages, crop, district }  (OpenAI-style)
@@ -27,12 +30,17 @@ import { runHybridAnalysis } from "@/lib/hybrid-analysis";
 import { inlineImageErrorMessage, parseInlineImage } from "@/lib/image";
 
 // ─── Vercel Function Config ──────────────────────────────────────────────────
-export const maxDuration = 10; // 10 seconds (hobby plan limit)
+export const maxDuration = 20;
 
 // ─── Constants ──────────────────────────────────────────────────────────────
-// Budget maths (must sum to less than maxDuration):
-//   primary providers 5.5s + Groq tiebreak 2.5s = 8s, leaving ~2s for the
-//   offline engine, Turso persistence and JSON serialisation.
+// The AI phase runs the free-tier vision ladder sequentially (see
+// src/lib/ai/vision.ts): most requests are answered by the strongest rung in
+// ~3-5s and stop there. Only an unconvincing first answer pays for a second
+// opinion from another provider family, and only a disagreement pays for the
+// text tiebreaker. Worst case:
+//   first opinion 5.5s + second opinion 5.5s + tiebreak 2.5s = 13.5s,
+//   leaving the rest of maxDuration for the offline engine, Turso writes and
+//   JSON serialisation.
 const AI_TIMEOUT_MS = 5_500;
 const AI_TIEBREAK_TIMEOUT_MS = 2_500;
 const CONFIDENCE_THRESHOLD = 70;     // Offline confidence above this → skip AI
@@ -540,33 +548,48 @@ export async function POST(req: NextRequest) {
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    // STEP 3: Low confidence — hybrid consensus (Gemini + OpenRouter, Groq tiebreak)
+    // STEP 3: Low confidence — free-tier vision ladder, best model first
     // ═══════════════════════════════════════════════════════════════════════
     let aiResult: { text: string; provider: string; structured?: Record<string, unknown> | null } | null = null;
     let aiProvider = "";
     let aiError = "";
+    let visionTrail: string[] = [];
+    let visionTiers: string[] = [];
+    let visionConsensus = false;
 
-    if (process.env.GEMINI_API_KEY || process.env.OPENROUTER_API_KEY || process.env.GROQ_API_KEY) {
-      try {
-        const hybrid = await runHybridAnalysis({
+    // No env guard here: the ladder skips unconfigured rungs for free and
+    // records why, so a deployment with no provider key still explains itself
+    // in the response instead of looking like a silent failure.
+    try {
+      const hybrid = await runHybridAnalysis(
+        {
           messages,
           imageAttached,
           systemPrompt: SYSTEM_PROMPT,
           timeoutMs: AI_TIMEOUT_MS,
-          // Keeps primary + tiebreak inside maxDuration (see constants above).
+          secondOpinionTimeoutMs: AI_TIMEOUT_MS,
+          // Keeps first + second opinion + tiebreak inside maxDuration.
           tiebreakTimeoutMs: AI_TIEBREAK_TIMEOUT_MS,
-        });
-        if (hybrid) {
-          aiResult = { text: hybrid.text, provider: hybrid.provider, structured: hybrid.structured };
-          aiProvider = hybrid.provider;
-        } else {
-          aiError = "Hybrid analysis returned no provider result";
-        }
-      } catch (e: any) {
-        aiError = `Hybrid: ${e?.message || "failed"}`;
+        },
+        // Filled even when nothing answers, so the response can say which rungs
+        // were skipped (daily quota spent / no key / cooldown).
+        { trail: visionTrail },
+      );
+      if (hybrid) {
+        aiResult = { text: hybrid.text, provider: hybrid.provider, structured: hybrid.structured };
+        aiProvider = hybrid.provider;
+        // Free-tier audit: which ladder rungs answered, and how the consensus
+        // was reached. Provider names only — no prompts, no keys.
+        visionTrail = hybrid.trail;
+        visionTiers = hybrid.tiers;
+        visionConsensus = hybrid.consensus;
+      } else {
+        aiError = visionTrail.length
+          ? `No vision provider available (${visionTrail.join(", ")})`
+          : "No AI API keys configured";
       }
-    } else {
-      aiError = "No AI API keys configured";
+    } catch (e: any) {
+      aiError = `Hybrid: ${e?.message || "failed"}`;
     }
 
     const elapsed = Date.now() - startTime;
@@ -619,6 +642,9 @@ export async function POST(req: NextRequest) {
         structured: finalStructured,
         text: stripStructuredJson(aiResult.text),
         offline_backup: structured,
+        // Free-tier audit: which ladder rungs answered and whether two provider
+        // families agreed, so the badge is explainable without exposing prompts.
+        vision: { tiers: visionTiers, consensus: visionConsensus, trail: visionTrail },
         elapsed_ms: elapsed,
       });
     }
@@ -651,6 +677,9 @@ export async function POST(req: NextRequest) {
       structured,
       needs_ai_review: true,
       ai_error: aiError || undefined,
+      // Every rung that was tried/skipped, so "no free quota left anywhere" is
+      // visible instead of looking like a generic outage.
+      vision: visionTrail.length ? { tiers: visionTiers, consensus: false, trail: visionTrail } : undefined,
       elapsed_ms: elapsed,
     });
 
