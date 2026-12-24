@@ -14,7 +14,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { corsHeaders } from "@/lib/cors";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { AI_REQUEST_TIMEOUT_MS, freeBudgetFor } from "@/lib/ai-models";
-import { claimBudget, noteBudgetOutcome } from "@/lib/ai/provider-budget";
+import { claimBudget, noteBudgetOutcome, refundBudget } from "@/lib/ai/provider-budget";
 import { generateGeminiContent } from "@/lib/ai/gemini";
 
 const MAX_MESSAGES = 20;
@@ -71,10 +71,17 @@ export async function POST(req: NextRequest) {
     // Chat spends the same free Gemini project quota as crop-disease diagnosis,
     // so it claims from the shared ledger and degrades to the offline reply
     // rather than using up the analyzer's last requests.
-    if (
-      !claimBudget("global", freeBudgetFor("global")).allowed ||
-      !claimBudget("gemini", freeBudgetFor("gemini")).allowed
-    ) {
+    const globalDecision = await claimBudget("global", freeBudgetFor("global"));
+    if (!globalDecision.allowed) {
+      return json({
+        ok: true,
+        text: "দুঃখিত, আজকের ফ্রি এপিআই কোটা শেষ। আগামীকাল আবার চেষ্টা করুন, অথবা ফসল ক্যালেন্ডার ও বাজার মূল্য দেখুন।",
+      }, { origin });
+    }
+
+    const geminiDecision = await claimBudget("gemini", freeBudgetFor("gemini"));
+    if (!geminiDecision.allowed) {
+      await refundBudget("global");
       return json({
         ok: true,
         text: "দুঃখিত, আজকের ফ্রি এপিআই কোটা শেষ। আগামীকাল আবার চেষ্টা করুন, অথবা ফসল ক্যালেন্ডার ও বাজার মূল্য দেখুন।",
@@ -94,7 +101,7 @@ export async function POST(req: NextRequest) {
       timeoutMs: AI_REQUEST_TIMEOUT_MS * 2,
     });
 
-    noteBudgetOutcome("gemini", {
+    await noteBudgetOutcome("gemini", {
       status: outcome.ok ? "ok" : outcome.reason === "http" && outcome.status === 429 ? "rate_limited" : "error",
     });
 

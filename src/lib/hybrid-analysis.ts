@@ -186,7 +186,7 @@ async function callGroqTiebreaker(
 
   // The tiebreaker is a real provider call: it draws on the same free Groq
   // budget as the ladder, so it must be claimed like any other rung.
-  const decision = claimBudget("groq", FREE_BUDGETS.groq);
+  const decision = await claimBudget("groq", FREE_BUDGETS.groq);
   if (!decision.allowed) return null;
 
   const payload = {
@@ -219,7 +219,7 @@ async function callGroqTiebreaker(
       }),
     });
   } catch (error) {
-    noteBudgetOutcome("groq", { status: "error" });
+    await noteBudgetOutcome("groq", { status: "error" });
     throw error;
   }
 
@@ -227,14 +227,14 @@ async function callGroqTiebreaker(
   if (!res.ok) {
     const message = data?.error?.message;
     const daily = /per day|daily/i.test(message ?? "");
-    noteBudgetOutcome("groq", {
+    await noteBudgetOutcome("groq", {
       status: daily ? "quota_exhausted" : res.status === 429 ? "rate_limited" : "error",
       retryAfterMs: parseRetryAfterMs(res.headers.get("retry-after")),
     });
     throw new Error(message || `Groq HTTP ${res.status}`);
   }
 
-  noteBudgetOutcome("groq", { status: "ok" });
+  await noteBudgetOutcome("groq", { status: "ok" });
   const text = data?.choices?.[0]?.message?.content || "";
   if (!text) return null;
   return { text, provider: "Groq tiebreaker", structured: extractStructuredJson(text) };
