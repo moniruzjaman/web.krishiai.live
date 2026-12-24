@@ -26,7 +26,6 @@ import type {
   PestForecast,
   FarmSummary,
   CropCalendarEntry,
-  GrowthStageId,
 } from "@/lib/kwi/types";
 import { computeRiskDashboard } from "@/lib/kwi/engines/risk-engine";
 import {

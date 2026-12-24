@@ -13,28 +13,8 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-
-// ── CORS Origin Whitelist ────────────────────────────────────────────────────
-const ALLOWED_ORIGINS = [
-  "https://krishiai.live",
-  "https://www.krishiai.live",
-  "https://web.krishiai.live",
-];
-
-function isAllowedOrigin(origin: string | null): origin is string {
-  if (!origin) return false;
-  if (origin.includes("localhost") || origin.includes("127.0.0.1")) return true;
-  return ALLOWED_ORIGINS.includes(origin);
-}
-
-function corsHeaders(origin: string | null) {
-  const accessControl = isAllowedOrigin(origin) ? origin : "*";
-  return {
-    "Access-Control-Allow-Origin": accessControl,
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
-  };
-}
+// Shared CORS utility (subdomain-aware, no substring matching).
+import { corsHeaders, handleOptions } from "@/lib/cors";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 interface HourlyForecast {
@@ -420,11 +400,7 @@ function generateAlerts(
 
 // ── Main Handler ─────────────────────────────────────────────────────────────
 export async function OPTIONS(request: NextRequest) {
-  const origin = request.headers.get("origin");
-  return new NextResponse(null, {
-    status: 204,
-    headers: corsHeaders(origin),
-  });
+  return handleOptions(request.headers.get("origin"), ["GET"]);
 }
 
 export async function GET(request: NextRequest) {

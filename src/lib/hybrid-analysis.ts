@@ -6,6 +6,14 @@
  * Used by diagnose / soil_analysis / crop_database when offline confidence is low.
  */
 
+import {
+  GEMINI_MODEL,
+  GROQ_MODEL,
+  OPENROUTER_TEXT_MODEL,
+  OPENROUTER_VISION_MODEL,
+  timeoutSignal,
+} from "./ai-models";
+
 export interface HybridMessage {
   role: string;
   content: unknown;
@@ -15,7 +23,14 @@ export interface HybridAnalysisInput {
   messages: HybridMessage[];
   imageAttached: boolean;
   systemPrompt: string;
+  /** Budget for the two parallel primary providers (Gemini + OpenRouter). */
   timeoutMs?: number;
+  /**
+   * Budget for the Groq tiebreaker. Callers must keep
+   * `timeoutMs + tiebreakTimeoutMs` inside the route's own maxDuration —
+   * the old code could spend 6s + 5s inside a 10s function.
+   */
+  tiebreakTimeoutMs?: number;
 }
 
 export interface HybridAnalysisResult {
@@ -33,21 +48,10 @@ interface ProviderResult {
   structured: Record<string, unknown> | null;
 }
 
-const DEFAULT_TIMEOUT_MS = 8_000;
-const AGREEMENT_THRESHOLD = 0.8;
-const GEMINI_MODEL = "gemini-3.5-flash";
-const OPENROUTER_VISION = "qwen/qwen2.5-vl-72b-instruct:free";
-const OPENROUTER_TEXT = "qwen/qwen2.5-72b-instruct:free";
-const GROQ_MODEL = "llama-3.1-8b-instant";
 
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("hybrid timeout")), ms),
-    ),
-  ]);
-}
+const DEFAULT_TIMEOUT_MS = 6_000;
+const DEFAULT_TIEBREAK_TIMEOUT_MS = 2_500;
+const AGREEMENT_THRESHOLD = 0.8;
 
 export function extractStructuredJson(text: string): Record<string, unknown> | null {
   try {
@@ -189,6 +193,7 @@ async function callGemini(
   messages: HybridMessage[],
   systemPrompt: string,
   withVision: boolean,
+  timeoutMs: number,
 ): Promise<ProviderResult | null> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
@@ -199,6 +204,9 @@ async function callGemini(
     {
       method: "POST",
       headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
+      // Real cancellation: a raced-out promise used to leave the request (and
+      // its cost) running after the route had already answered.
+      signal: timeoutSignal(timeoutMs),
       body: JSON.stringify({
         system_instruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: "user", parts }],
@@ -222,11 +230,12 @@ async function callOpenRouter(
   messages: HybridMessage[],
   systemPrompt: string,
   withVision: boolean,
+  timeoutMs: number,
 ): Promise<ProviderResult | null> {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) return null;
 
-  const modelId = withVision ? OPENROUTER_VISION : OPENROUTER_TEXT;
+  const modelId = withVision ? OPENROUTER_VISION_MODEL : OPENROUTER_TEXT_MODEL;
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -235,6 +244,7 @@ async function callOpenRouter(
       "HTTP-Referer": "https://krishiai.live",
       "X-Title": "KrishiAI Hybrid Analysis",
     },
+    signal: timeoutSignal(timeoutMs),
     body: JSON.stringify({
       model: modelId,
       max_tokens: 2500,
@@ -254,6 +264,7 @@ async function callGroqTiebreaker(
   systemPrompt: string,
   gemini: ProviderResult,
   openrouter: ProviderResult,
+  timeoutMs: number,
 ): Promise<ProviderResult | null> {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) return null;
@@ -269,6 +280,7 @@ async function callGroqTiebreaker(
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
+    signal: timeoutSignal(timeoutMs),
     body: JSON.stringify({
       model: GROQ_MODEL,
       temperature: 0.2,
@@ -298,11 +310,12 @@ function settledResult(result: PromiseSettledResult<ProviderResult | null>): Pro
 
 export async function runHybridAnalysis(input: HybridAnalysisInput): Promise<HybridAnalysisResult | null> {
   const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const tiebreakTimeoutMs = input.tiebreakTimeoutMs ?? DEFAULT_TIEBREAK_TIMEOUT_MS;
   const { messages, imageAttached, systemPrompt } = input;
 
   const [geminiSettled, openrouterSettled] = await Promise.allSettled([
-    withTimeout(callGemini(messages, systemPrompt, imageAttached), timeoutMs),
-    withTimeout(callOpenRouter(messages, systemPrompt, imageAttached), timeoutMs),
+    callGemini(messages, systemPrompt, imageAttached, timeoutMs),
+    callOpenRouter(messages, systemPrompt, imageAttached, timeoutMs),
   ]);
 
   const gemini = settledResult(geminiSettled);
@@ -348,7 +361,7 @@ export async function runHybridAnalysis(input: HybridAnalysisInput): Promise<Hyb
 
   let tie: ProviderResult | null = null;
   try {
-    tie = await withTimeout(callGroqTiebreaker(systemPrompt, gemini!, openrouter!), Math.min(timeoutMs, 5000));
+    tie = await callGroqTiebreaker(systemPrompt, gemini!, openrouter!, tiebreakTimeoutMs);
   } catch {
     tie = null;
   }

@@ -19,6 +19,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ExternalLink } from "lucide-react";
+import { sanitizeLink } from "@/lib/safe-url";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 interface NewsItem {
@@ -425,7 +426,7 @@ export default function NewsWidget() {
                 {shown.map((it, i) => (
                   <a
                     key={i}
-                    href={it.link}
+                    href={sanitizeLink(it.link) || "#"}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="news-item-hover block px-4 py-3 no-underline"
@@ -485,7 +486,7 @@ export default function NewsWidget() {
             {shown.map((it, i) => (
               <a
                 key={i}
-                href={it.link}
+                href={sanitizeLink(it.link) || "#"}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="news-item-hover block px-4 py-3 no-underline"

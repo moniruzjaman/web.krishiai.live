@@ -7,7 +7,9 @@
 import { NextRequest } from "next/server";
 import { handleOptions, corsNextResponse } from "@/lib/cors";
 import { getOrchestrationStats, getTaskRoutingMap } from "@/lib/openrouter";
-import { getAuthedUser } from "@/lib/require-auth";
+import { requireOperator } from "@/lib/require-auth";
+import { GEMINI_MODEL, GROQ_MODEL, OPENROUTER_CHAT_MODEL } from "@/lib/ai-models";
+import { APP_VERSION } from "@/lib/version";
 
 export async function OPTIONS(request: NextRequest) {
   return handleOptions(request.headers.get("origin"), ["GET"])
@@ -16,12 +18,12 @@ export async function OPTIONS(request: NextRequest) {
 export async function GET(request: NextRequest) {
   const origin = request.headers.get("origin")
 
-  // Auth guard: dashboard telemetry is for signed-in operators only.
-  const user = await getAuthedUser(request);
-  if (!user) {
+  // Operator guard: telemetry is internal (OPERATOR_EMAILS allowlist).
+  const access = await requireOperator(request);
+  if (!access.ok) {
     return corsNextResponse(
-      { ok: false, error: "Unauthorized" },
-      { status: 401, origin, methods: ["GET"] }
+      { ok: false, error: access.status === 403 ? "Forbidden" : "Unauthorized" },
+      { status: access.status, origin, methods: ["GET"] }
     );
   }
 
@@ -63,7 +65,7 @@ export async function GET(request: NextRequest) {
     {
       ok: true,
       timestamp: new Date().toISOString(),
-      version: '4.0.2',
+      version: APP_VERSION,
       database: {
         status: dbStatus,
         latencyMs: dbLatency,
@@ -73,17 +75,17 @@ export async function GET(request: NextRequest) {
         gemini: {
           keyConfigured: providerKeys.gemini,
           health: orchestration.providers.find(p => p.name === 'gemini')?.status || 'healthy',
-          model: 'gemini-3.5-flash',
+          model: GEMINI_MODEL,
         },
         openrouter: {
           keyConfigured: providerKeys.openrouter,
           health: orchestration.providers.find(p => p.name === 'openrouter')?.status || 'healthy',
-          model: 'google/gemini-3.5-flash-preview-05-20',
+          model: OPENROUTER_CHAT_MODEL,
         },
         groq: {
           keyConfigured: providerKeys.groq,
           health: orchestration.providers.find(p => p.name === 'groq')?.status || 'healthy',
-          model: 'llama-3.1-8b-instant',
+          model: GROQ_MODEL,
         },
       },
       orchestration: {

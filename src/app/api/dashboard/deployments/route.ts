@@ -10,7 +10,8 @@
 
 import { NextRequest } from "next/server";
 import { handleOptions, corsNextResponse } from "@/lib/cors";
-import { getAuthedUser } from "@/lib/require-auth";
+import { requireOperator } from "@/lib/require-auth";
+import { APP_VERSION } from "@/lib/version";
 
 export async function OPTIONS(request: NextRequest) {
   return handleOptions(request.headers.get("origin"), ["GET"]);
@@ -36,18 +37,18 @@ function safeEnv(value: string | undefined, fallback: string): string {
 export async function GET(request: NextRequest) {
   const origin = request.headers.get("origin");
 
-  // Auth guard: deployment history is operator-only information.
-  const user = await getAuthedUser(request);
-  if (!user) {
+  // Operator guard: telemetry is internal (OPERATOR_EMAILS allowlist).
+  const access = await requireOperator(request);
+  if (!access.ok) {
     return corsNextResponse(
-      { ok: false, error: "Unauthorized" },
-      { status: 401, origin, methods: ["GET"] }
+      { ok: false, error: access.status === 403 ? "Forbidden" : "Unauthorized" },
+      { status: access.status, origin, methods: ["GET"] }
     );
   }
 
   const deployments: DeploymentInfo[] = [
     {
-      version: safeEnv(process.env.NEXT_PUBLIC_APP_VERSION, "v4.0.2"),
+      version: safeEnv(process.env.NEXT_PUBLIC_APP_VERSION, APP_VERSION),
       branch: safeEnv(process.env.VERCEL_GIT_COMMIT_REF, "main"),
       commit: safeEnv(process.env.VERCEL_GIT_COMMIT_SHA, "unknown").substring(0, 7),
       commitMessage: "Build metadata provided by the deployment platform",

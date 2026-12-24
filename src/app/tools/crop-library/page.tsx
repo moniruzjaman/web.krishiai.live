@@ -21,7 +21,7 @@
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ChevronDown, Search, RefreshCw, BookOpen, FlaskConical, Bug, Bot, Loader2 } from "lucide-react";
+import { ChevronDown, Search, RefreshCw, FlaskConical, Bug, Bot, Loader2 } from "lucide-react";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 interface AICrop {

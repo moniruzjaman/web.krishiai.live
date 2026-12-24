@@ -17,7 +17,6 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { CROP_CALENDAR } from "@/lib/cropCalendar";
 import {
   simulateCurrentPrice,
-  getAllCropPrices,
   compareCropProfitability,
   formatPriceBDT,
   getTrendDisplay,

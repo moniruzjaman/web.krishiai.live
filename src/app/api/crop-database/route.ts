@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { corsHeaders, corsNextResponse } from "@/lib/cors";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function OPTIONS(request: NextRequest) {
   return new Response(null, { status: 204, headers: corsHeaders(request.headers.get("origin")) });
@@ -23,6 +24,13 @@ const VALID_CATEGORIES = Object.keys(CATEGORY_EXAMPLES);
 
 export async function GET(request: NextRequest) {
   const origin = request.headers.get("origin");
+  const limit = await checkRateLimit(request, "crop_database", 30, 10 * 60 * 1000);
+  if (!limit.ok) {
+    return corsNextResponse(
+      { ok: false, error: "অনুরোধের সীমা অতিক্রম করেছে। কিছুক্ষণ পর আবার চেষ্টা করুন।" },
+      { status: 429, origin, headers: { "Retry-After": String(limit.retryAfterSec) } }
+    );
+  }
   const { searchParams } = new URL(request.url);
   const rawCategory = searchParams.get("category") || "Grains";
   // Convert to title case for case-insensitive matching

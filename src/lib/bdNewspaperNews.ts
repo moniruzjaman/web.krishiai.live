@@ -3,6 +3,8 @@
  * from renowned newspapers. No third-party news APIs.
  */
 
+import { sanitizeLink } from "./safe-url";
+
 export interface NewspaperNewsItem {
   title: string;
   link: string;
@@ -484,13 +486,20 @@ export function isRecent(pubDate: string | null | undefined, now = Date.now()): 
 }
 
 function absoluteUrl(link: string, home: string): string {
-  const raw = unescapeHtml(link).split("#")[0];
-  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
-  try {
-    return new URL(raw, home).toString();
-  } catch {
-    return "";
+  const raw = unescapeHtml(link).trim().split("#")[0];
+  if (!raw) return "";
+  // Resolve relative links against the publisher, then validate the *result*
+  // with the shared scheme allowlist (src/lib/safe-url.ts). This replaced an
+  // ad-hoc "starts with http" check that only caught literal javascript: links.
+  let resolved = raw;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(raw)) {
+    try {
+      resolved = new URL(raw, home).toString();
+    } catch {
+      return "";
+    }
   }
+  return sanitizeLink(resolved);
 }
 
 export function makeNewsItem(
@@ -504,9 +513,9 @@ export function makeNewsItem(
   const cleanTitle = stripTags(title).replace(/^(Title link|title link)\s+/i, "").trim();
   if (cleanTitle.length < 18 || cleanTitle.length > 180) return null;
   if (!isAgriHeadline(cleanTitle)) return null;
-  if (!link || link.startsWith("javascript:")) return null;
+  if (!link) return null;
   const abs = absoluteUrl(link, source.home);
-  if (!abs.startsWith("http")) return null;
+  if (!abs) return null;
   if (/\/search|\/login|\/tag\/|\/tags\/|\/author\//i.test(abs)) return null;
   if (
     /\/(sports?|cricket|football|entertainment|lifestyle|glitz|politics|election|opinion|movie|cinema|world-cup)\b/i.test(

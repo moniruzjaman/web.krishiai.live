@@ -25,7 +25,7 @@
  *    └─────────┘
  */
 
-import { callAI, aiChat, aiChatFull, type AIMessage, type AICallOptions, type AIResponse } from './ai-client'
+import { callAI, type AIMessage, type AICallOptions, type AIResponse, type ProviderKey } from './ai-client'
 
 // ── Task Classification ─────────────────────────────────────────────────────
 
@@ -51,7 +51,7 @@ export type TaskCategory =
  * OpenRouter → best for vision + Gemini proxy
  * Groq    → best for fast text, structured output
  */
-const TASK_PROVIDER_PRIORITY: Record<TaskCategory, string[]> = {
+const TASK_PROVIDER_PRIORITY: Record<TaskCategory, ProviderKey[]> = {
   // ── User-facing features ─────────────────────────────────────────────────
   chat:           ['gemini', 'openrouter', 'groq'],
   diagnose:       ['gemini', 'openrouter', 'groq'],     // Gemini primary, OpenRouter fallback on quota
@@ -71,7 +71,7 @@ const TASK_PROVIDER_PRIORITY: Record<TaskCategory, string[]> = {
 // ── Provider Health Tracking ────────────────────────────────────────────────
 
 interface ProviderHealth {
-  name: string
+  name: ProviderKey | string
   status: 'healthy' | 'degraded' | 'down'
   lastSuccess: number | null
   lastFailure: number | null
@@ -164,32 +164,33 @@ export async function orchestrate(
   })
 
   // If all preferred providers are down, fall back to full chain
-  const routingChain = activeChain.length > 0 ? activeChain : ['gemini', 'openrouter', 'groq']
+  const routingChain: ProviderKey[] = activeChain.length > 0 ? activeChain : ['gemini', 'openrouter', 'groq']
 
   const routingDecision = routingChain.length < preferredChain.length
     ? `Skipped down providers: ${preferredChain.filter(p => !routingChain.includes(p)).join(', ')}`
     : `Full preferred chain for task "${task}"`
 
-  // Delegate to the existing quota-aware AI client
-  // (which already handles the Gemini → OR → Groq waterfall internally)
+  // Delegate to the quota-aware client, handing it the routing decision.
+  // (Historically this computed a chain and then never used it — the client
+  // always ran the same fixed waterfall, so the "orchestrator" was cosmetic.)
   const feature = mapTaskToFeature(task)
   const result = await callAI(messages, {
-    feature,
     temperature: options.temperature ?? getDefaultTemperature(task),
     maxTokens: options.maxTokens ?? getDefaultMaxTokens(task),
     ...options,
+    feature,
+    providers: routingChain,
   })
 
   const latencyMs = Date.now() - startTime
 
-  // Record telemetry
-  if (result.provider && result.provider !== 'offline' && result.provider !== 'quota-exceeded') {
-    recordProviderSuccess(result.provider, result.tokensUsed, latencyMs)
-  } else if (result.provider === 'offline') {
-    // All providers failed
-    for (const p of ['gemini', 'openrouter', 'groq']) {
-      recordProviderFailure(p)
-    }
+  // Record telemetry under canonical provider keys (the old code stored display
+  // strings like "OpenRouter / qwen...", so the dashboard's lookup by name
+  // always missed and reported every provider as healthy).
+  if (result.providerKey === 'offline') {
+    for (const p of routingChain) recordProviderFailure(p)
+  } else if (result.providerKey !== 'quota-exceeded') {
+    recordProviderSuccess(result.providerKey, result.tokensUsed, latencyMs)
   }
 
   return {
@@ -242,7 +243,7 @@ export interface OrchestrationStats {
   healthyProviders: number
   degradedProviders: number
   downProviders: number
-  taskRoutingMap: Record<TaskCategory, string[]>
+  taskRoutingMap: Record<TaskCategory, ProviderKey[]>
 }
 
 /** Get current orchestration stats for the dashboard */
@@ -266,7 +267,7 @@ export function getOrchestrationStats(): OrchestrationStats {
 }
 
 /** Get the full task routing map (for Graphify visualization) */
-export function getTaskRoutingMap(): Record<TaskCategory, string[]> {
+export function getTaskRoutingMap(): Record<TaskCategory, ProviderKey[]> {
   return TASK_PROVIDER_PRIORITY
 }
 

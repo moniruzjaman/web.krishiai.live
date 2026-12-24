@@ -20,16 +20,16 @@ export default function TopNavbar() {
   const [dark, setDark] = useState(false);
   const { lang, toggleLang } = useLanguage();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
   const [canInstall, setCanInstall] = useState(false);
 
   // Persist dark mode — read from localStorage after mount
   useEffect(() => {
-    setMounted(true);
     try {
       const stored = localStorage.getItem("krishi_dark");
       if (stored === "true") setDark(true);
-    } catch {}
+    } catch {
+      // localStorage can be unavailable (private mode) — dark mode stays default
+    }
   }, []);
 
   useEffect(() => {

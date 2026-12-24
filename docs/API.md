@@ -71,17 +71,137 @@ GET /api/v1/crops?category=Grains
 category is requested. Force regeneration with `&refresh=true` (intended
 for admin/maintenance use, not routine client calls).
 
+## `/api/v1/aez-zones` — Bangladesh Agro-Ecological Zones (SRDI, 30 zones)
+
+```
+GET /api/v1/aez-zones                       # id + names (lightweight list)
+GET /api/v1/aez-zones?id=28                 # full zone: soil type, texture,
+                                            # topography, pH range, 13 nutrients
+GET /api/v1/aez-zones?lat=24.36&lng=88.63   # nearest zone to a GPS fix
+```
+
+```json
+{
+  "ok": true,
+  "version": "1.0.0",
+  "zone": {
+    "id": 11,
+    "name_en": "High Ganges River Floodplain",
+    "name_bn": "উচ্চ গঙ্গা নদী বন্যার সমভূমি",
+    "lat": 23.8,
+    "lng": 89.0,
+    "soil_type": "Calcareous Brown/Gray Floodplain soils",
+    "texture": "Silt loams to silty clay loams",
+    "topography": "Highland and Medium Highland",
+    "ph_range": "7.0 - 8.5",
+    "nutrients": { "n": "Low", "p": "Medium", "...": "..." }
+  },
+  "source": "db"
+}
+```
+
+`nutrients` values are one of `Very Low | Low | Medium | High | Very High`.
+Responses are cacheable (`s-maxage=3600`).
+
+## `POST /api/diagnose` — crop disease diagnosis
+
+Two request shapes are accepted:
+
+```jsonc
+// A. analyzer page (structured 5-step flow)
+{
+  "image": "data:image/jpeg;base64,...",   // optional; JPEG/PNG/WebP, <= ~600 KB
+  "symptoms": ["পাতায় বাদামি দাগ", "কিনারা হলুদ"],
+  "crop": "ধান",
+  "district": "রাজশাহী",
+  "infectedPart": "পাতা",
+  "eliminationAnswers": { "water_soak": "no" },
+  "triangleAnswers": { "high_humidity": "yes" }
+}
+
+// B. OpenAI-style messages
+{ "messages": [{ "role": "user", "content": [...] }], "crop": "ধান" }
+```
+
+```jsonc
+{
+  "ok": true,
+  "offline": false,
+  "provider": "Hybrid consensus (Gemini 3.5 Flash (vision) + OpenRouter / qwen2.5-vl-72b-instruct)",
+  "confidence_pct": 82,
+  "structured": {
+    "disease_name": "Rice Leaf Blast",
+    "disease_name_bn": "ধানের পাতা ব্লাস্ট",
+    "severity": "moderate",
+    "urgency": "within_3_days",
+    "cause_type": "fungal",
+    "etl_exceeded": true,
+    "gate_results": { "...": "..." },
+    "top_candidates": [{ "rank": 1, "...": "..." }],
+    "disease_triangle": { "...": "..." },
+    "ipm_recommendations": [{ "priority": 1, "type": "cultural", "...": "..." }],
+    "chemical_options": [
+      { "name_bn": "ট্রাইসাইক্লাজোল", "frac_irac_group": "FRAC 29", "phi_days": 14 }
+    ],
+    "disclaimer": "রাসায়নিক প্রয়োগের আগে অবশ্যই স্থানীয় DAE/SAAO কর্মকর্তার পরামর্শ নিন"
+  },
+  "offline_backup": { "...": "offline engine result" },
+  "elapsed_ms": 4200
+}
+```
+
+Behaviour worth knowing when integrating:
+
+- **Image limits:** images larger than the inline cap are rejected with
+  `413` (never silently truncated). Downscale client-side first
+  (`src/lib/image.ts` exports the exact limits).
+- **Confidence gate:** if the offline CABI engine reaches 70% confidence the
+  response is returned in well under a second with
+  `"provider": "CABI Offline Engine"`.
+- **Time budget:** primary providers 5.5 s + Groq tiebreak 2.5 s, inside
+  `maxDuration = 10`. On any failure the route still returns `ok: true` with the
+  offline result and `needs_ai_review: true`.
+- **Rate limit:** 10 requests / 10 minutes per session (or IP) → `429` with
+  `retry_after`.
+
+## `POST /api/chat` — multimodal chat
+
+```jsonc
+{
+  "conversationId": "conv_abc12345",            // optional, persists transcript
+  "messages": [
+    { "role": "user", "content": "এই পাতার রোগ কী?" },
+    {
+      "role": "user",
+      "content": "ছবিটি দেখুন",
+      "attachment": {
+        "type": "image",
+        "name": "leaf.jpg",
+        "mimeType": "image/jpeg",              // jpeg/png/webp/pdf/text/plain
+        "base64": "..."                         // <= 8M chars (~6 MB)
+      }
+    }
+  ]
+}
+```
+
+Response: `{ ok, reply, model, provider }`. Limits: 20 messages, 5000 chars per
+message, 20 requests / 10 min per session/IP.
+
 ## Other available endpoints (unversioned, stable-in-practice)
 
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/weather` | Location-based weather + KWI (Krishi Weather Intelligence) |
 | `POST /api/chat` | Multimodal AI chat (Gemini → OpenRouter → Groq waterfall) |
-| `POST /api/diagnose` | Crop disease diagnosis from photo |
+| `POST /api/diagnose` | Crop disease diagnosis from photo (see contract above) |
 | `GET /api/soil-analysis` | AEZ-zone soil analysis |
 | `GET /api/alerts` | Region-based pest/weather/disease alerts |
 | `GET /api/crop-prices` / `/api/market` | Live market price data |
-| `GET /api/news` | Agri-news bulletin |
+| `GET /api/news` | Agri-news bulletin (`maxDuration = 30`, 30-min in-memory cache) |
+| `GET /api/dashboard/status` / `usage` / `deployments` | Operator telemetry — requires a session in `OPERATOR_EMAILS` |
+| `POST /api/push/subscribe` / `unsubscribe` | Web Push subscription management |
+| `POST /api/push/send` | Cron-only push fan-out (`Authorization: Bearer $CRON_SECRET`) |
 
 All of the above accept the same CORS origins as `/api/v1/*`. See each
 route's file in `src/app/api/` for exact request/response shapes until
@@ -89,10 +209,32 @@ they're promoted to `/api/v1/`.
 
 ## Auth
 
-Everything above is public/anonymous-friendly by design — this is a
+Read endpoints are public/anonymous-friendly by design — this is a
 farmer-facing utility, not a gated SaaS. `POST` routes tied to a specific
-user (chat history, push subscriptions) will attach to the Supabase
-session cookie if present, and fall back to anonymous behavior if not.
+user (chat history, push subscriptions) attach to the Supabase session cookie
+if present and fall back to anonymous behaviour if not.
+
+Exceptions that require a session:
+
+- `/api/dashboard/*` — operator telemetry. Set `OPERATOR_EMAILS` in production;
+  when unset, any signed-in user passes (development default).
+- `/api/v1/crops?category=…&refresh=true` — forced AI regeneration is
+  operator-gated and limited to 5 requests / 10 minutes.
+
+## Rate limits
+
+| Route | Limit |
+|---|---|
+| `POST /api/chat` | 20 / 10 min per session or IP |
+| `POST /api/diagnose` | 10 / 10 min per session or IP |
+| `POST /api/copilot` | 15 / 10 min per session or IP |
+| `GET\|POST /api/soil-analysis` | 20 / 10 min per session or IP |
+| `GET /api/crop-database` | 30 / 10 min per session or IP |
+| `GET /api/v1/crops` (cold generation) | 10 / 10 min per IP |
+| `GET /api/v1/crops?refresh=true` | 5 / 10 min (operator only) |
+
+Rate limiting is per serverless instance (`src/lib/rate-limit.ts`); the durable
+ceiling is the Supabase quota ledger (`usage_logs` + `quota_limits`).
 
 ## For the mobile app (Expo) specifically
 

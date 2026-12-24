@@ -15,6 +15,38 @@ export interface AuthContext {
   email?: string;
 }
 
+/** Comma-separated allowlist of operator emails (or user ids) for telemetry. */
+function operatorAllowlist(): string[] {
+  return (process.env.OPERATOR_EMAILS ?? "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/**
+ * Operator gate for internal telemetry (/api/dashboard/*).
+ *
+ * Being merely signed in is not enough to read provider configuration,
+ * orchestration counters and deployment metadata. When OPERATOR_EMAILS is set,
+ * only those accounts pass. When it is unset (fresh clones, previews) any
+ * authenticated user is allowed, which keeps local/dev usable — set the env var
+ * in production.
+ */
+export async function requireOperator(
+  request: NextRequest
+): Promise<{ ok: true; user: AuthContext } | { ok: false; status: 401 | 403 }> {
+  const user = await getAuthedUser(request);
+  if (!user) return { ok: false, status: 401 };
+
+  const allowlist = operatorAllowlist();
+  if (allowlist.length === 0) return { ok: true, user };
+
+  const identifiers = [user.userId.toLowerCase(), (user.email ?? "").toLowerCase()];
+  return identifiers.some((id) => id && allowlist.includes(id))
+    ? { ok: true, user }
+    : { ok: false, status: 403 };
+}
+
 /**
  * Resolve the caller's Supabase session from request cookies.
  * Returns null when unauthenticated or when Supabase isn't configured.

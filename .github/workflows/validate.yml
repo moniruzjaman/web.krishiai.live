@@ -6,18 +6,33 @@ on:
   pull_request:
     branches: [main]
 
+# One package manager (npm + package-lock.json) for CI, local dev and Vercel.
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
+
       - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # No longer continue-on-error: warnings were accumulating silently
+      # (112 of them) because a failing lint step never failed the job.
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
       - name: Newspaper HTML extractor tests
-        run: python3 scripts/test_bd_agri_news_extractor.py
-      - run: npm run lint
-        continue-on-error: true
-      - run: npm run build
+        run: npm run test:news
+
+      - name: Build
+        run: npm run build

@@ -37,7 +37,24 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const supabase = await createClient();
+  // Cap what we store so a hostile body can't bloat the table.
+  if (endpoint.length > 2048 || keys.p256dh.length > 512 || keys.auth.length > 512) {
+    return corsNextResponse({ ok: false, error: "Subscription payload too large" }, { status: 413, origin });
+  }
+  if (!/^https:\/\/[^\s]+$/.test(endpoint)) {
+    return corsNextResponse({ ok: false, error: "endpoint must be an https URL" }, { status: 400, origin });
+  }
+
+  let supabase;
+  try {
+    supabase = await createClient();
+  } catch {
+    return corsNextResponse(
+      { ok: false, error: "Push subscription is not configured" },
+      { status: 503, origin }
+    );
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();

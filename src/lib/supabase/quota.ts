@@ -11,6 +11,54 @@ export interface QuotaStatus {
 }
 
 /**
+ * Anonymous visitors get a reduced free tier. Enforcement happens *before* the
+ * provider call (it used to happen only in logUsage, i.e. after the money was
+ * already spent).
+ */
+export const ANON_DAILY_LIMIT = 10
+export const ANON_MONTHLY_LIMIT = 100
+
+const anonBuckets = new Map<string, { day: number; month: number; dayCount: number; monthCount: number }>()
+
+function anonKey(fingerprint: string, feature: string): string {
+  return `${fingerprint}:${feature}`
+}
+
+async function anonFingerprint(): Promise<string> {
+  try {
+    const jar = await cookies()
+    // Vercel/Cloudflare can inject a client-IP hint cookie; when they don't,
+    // the previous code fell back to one *global* bucket, which throttled all
+    // anonymous users in the world to 10 requests/day combined.
+    const raw = jar.get('__client_ip')?.value || jar.get('__cf_ip')?.value
+    if (raw) return raw
+  } catch {
+    /* outside a request context (unit tests / local scripts) */
+  }
+  return 'shared-fallback'
+}
+
+function checkAnonBucket(key: string, now: Date): { allowed: boolean; dayCount: number; monthCount: number } {
+  const day = now.getUTCDate() + now.getUTCMonth() * 32
+  const month = now.getUTCFullYear() * 12 + now.getUTCMonth()
+  const existing = anonBuckets.get(key)
+  const bucket =
+    !existing || existing.month !== month
+      ? { day, month, dayCount: 0, monthCount: 0 }
+      : existing.day !== day
+        ? { ...existing, day, dayCount: 0 }
+        : existing
+
+  const allowed = bucket.dayCount < ANON_DAILY_LIMIT && bucket.monthCount < ANON_MONTHLY_LIMIT
+  if (allowed) {
+    bucket.dayCount += 1
+    bucket.monthCount += 1
+  }
+  anonBuckets.set(key, bucket)
+  return { allowed, dayCount: bucket.dayCount, monthCount: bucket.monthCount }
+}
+
+/**
  * Resolve the caller's Supabase user id from request cookies when the route
  * didn't pass one explicitly. Without this, a logged-in user could bypass
  * their quota simply by omitting `userId` from the request body — every
@@ -34,22 +82,32 @@ export async function checkQuota(
   userId?: string
 ): Promise<{ allowed: boolean; status: QuotaStatus }> {
   const resolvedId = await resolveUserId(userId)
-  const supabase = await createClient()
 
-  // Genuinely anonymous visitors get the reduced free tier. Route-level rate
-  // limiting (per IP) plus logUsage's per-IP enforcement close the gap that
-  // an unauthenticated identity would otherwise leave open.
+  // Genuinely anonymous visitors: enforced in-memory per client fingerprint.
   if (!resolvedId) {
+    const fingerprint = await anonFingerprint()
+    const bucket = checkAnonBucket(anonKey(fingerprint, feature), new Date())
     return {
-      allowed: true,
+      allowed: bucket.allowed,
       status: {
         feature,
-        used: 0,
-        dailyLimit: 10,
-        monthlyLimit: 100,
-        remaining: 10,
-        isExceeded: false
+        used: bucket.dayCount,
+        dailyLimit: ANON_DAILY_LIMIT,
+        monthlyLimit: ANON_MONTHLY_LIMIT,
+        remaining: Math.max(0, ANON_DAILY_LIMIT - bucket.dayCount),
+        isExceeded: !bucket.allowed
       }
+    }
+  }
+
+  let supabase
+  try {
+    supabase = await createClient()
+  } catch {
+    // Supabase isn't configured (local dev) — don't block the feature.
+    return {
+      allowed: true,
+      status: { feature, used: 0, dailyLimit: ANON_DAILY_LIMIT, monthlyLimit: ANON_MONTHLY_LIMIT, remaining: ANON_DAILY_LIMIT, isExceeded: false }
     }
   }
 
@@ -58,7 +116,7 @@ export async function checkQuota(
     .from('profiles')
     .select('quota_tier')
     .eq('id', resolvedId)
-    .single()
+    .maybeSingle()
 
   const tier = profile?.quota_tier || 'free'
 
@@ -68,25 +126,36 @@ export async function checkQuota(
     .select('daily_limit, monthly_limit')
     .eq('tier', tier)
     .eq('feature', feature)
-    .single()
+    .maybeSingle()
 
-  const dailyLimit = limit?.daily_limit || 10
-  const monthlyLimit = limit?.monthly_limit || 100
+  const dailyLimit = limit?.daily_limit || ANON_DAILY_LIMIT
+  const monthlyLimit = limit?.monthly_limit || ANON_MONTHLY_LIMIT
 
-  // Count today's usage
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  
-  const { count: dailyUsed } = await supabase
-    .from('usage_logs')
-    .select('*', { count: 'exact', head: true })
-    .eq('user_id', resolvedId)
-    .eq('feature', feature)
-    .gte('created_at', today.toISOString())
+  const now = new Date()
+  const startOfDay = new Date(now)
+  startOfDay.setUTCHours(0, 0, 0, 0)
+  const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
 
-  const used = dailyUsed || 0
+  const [daily, monthly] = await Promise.all([
+    supabase
+      .from('usage_logs')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', resolvedId)
+      .eq('feature', feature)
+      .gte('created_at', startOfDay.toISOString()),
+    supabase
+      .from('usage_logs')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', resolvedId)
+      .eq('feature', feature)
+      .gte('created_at', startOfMonth.toISOString()),
+  ])
+
+  const used = daily.count || 0
+  const usedThisMonth = monthly.count || 0
   const remaining = Math.max(0, dailyLimit - used)
-  const isExceeded = used >= dailyLimit
+  // The monthly ceiling was documented but never enforced.
+  const isExceeded = used >= dailyLimit || usedThisMonth >= monthlyLimit
 
   return {
     allowed: !isExceeded,
@@ -95,35 +164,14 @@ export async function checkQuota(
 }
 
 /**
- * Per-IP daily ceiling for anonymous usage tracking. This is what actually
- * enforces the "reduced free tier" that checkQuota promises — without it,
- * unauthenticated traffic could drain provider quotas indefinitely.
+ * Record one successful AI call.
+ *
+ * Quota enforcement for anonymous callers already happened in checkQuota, so
+ * there is nothing to persist for them: the old code inserted the literal
+ * string "anon:chat" into a UUID column, which always failed. Authenticated
+ * usage is written with the caller's real id and any error is surfaced —
+ * a silent failure here means quotas can never be enforced.
  */
-const ANON_DAILY_LIMIT = 10
-const anonBuckets = new Map<string, { count: number; resetAt: number }>()
-
-async function anonBucketAllowed(feature: string): Promise<boolean> {
-  const now = Date.now()
-  let fingerprint = 'shared'
-  try {
-    // Vercel/Cloudflare set a per-client IP hint on these cookies in prod.
-    const jar = await cookies()
-    const raw = jar.get('__client_ip')?.value || jar.get('__cf_ip')?.value
-    if (raw) fingerprint = raw
-  } catch {
-    /* outside request context — shared bucket (local dev) */
-  }
-  const key = `${fingerprint}:${feature}:${new Date().toISOString().slice(0, 10)}`
-  const bucket = anonBuckets.get(key)
-  if (!bucket || bucket.resetAt <= now) {
-    anonBuckets.set(key, { count: 1, resetAt: now + 24 * 60 * 60 * 1000 })
-    return true
-  }
-  if (bucket.count >= ANON_DAILY_LIMIT) return false
-  bucket.count++
-  return true
-}
-
 export async function logUsage(
   feature: string,
   provider: string,
@@ -131,34 +179,38 @@ export async function logUsage(
   tokensUsed: number = 0,
   userId?: string
 ): Promise<void> {
-  const supabase = await createClient()
-
-  // Resolve the real session identity even when the caller omitted userId —
-  // otherwise logged-in users could hide usage from their quota ledger by
-  // simply not sending their id.
-  let resolvedId = userId
-  if (!resolvedId) {
-    try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-      resolvedId = user?.id
-    } catch {
-      /* ignore — treat as anonymous */
-    }
+  let supabase
+  try {
+    supabase = await createClient()
+  } catch {
+    return
   }
 
-  if (!resolvedId) {
-    // Anonymous callers are capped per client fingerprint + feature + day.
-    if (!(await anonBucketAllowed(feature))) return
-    resolvedId = `anon:${feature}`
+  // Always trust the session over a caller-supplied id: a route that forwarded
+  // a body `userId` could otherwise attribute usage to another account (or hide
+  // its own usage). `userId` is only used when there is no session at all.
+  let sessionUserId: string | undefined
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    sessionUserId = user?.id
+  } catch {
+    /* ignore — treat as anonymous */
   }
 
-  await supabase.from('usage_logs').insert({
+  const resolvedId = sessionUserId ?? userId
+  if (!resolvedId) return // anonymous usage is enforced in-memory in checkQuota
+
+  const { error } = await supabase.from('usage_logs').insert({
     user_id: resolvedId,
     feature,
     provider,
     model,
     tokens_used: tokensUsed
   })
+
+  if (error) {
+    console.error('[quota] usage_logs insert failed:', error.message)
+  }
 }

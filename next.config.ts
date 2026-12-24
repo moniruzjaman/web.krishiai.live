@@ -1,7 +1,17 @@
 import type { NextConfig } from "next";
 
+/**
+ * Dev-only origins that may load the app from a LAN/preview host.
+ * Kept out of the committed defaults so a private IP doesn't ship to
+ * production config — set DEV_ALLOWED_ORIGINS="192.168.1.103,.example.dev".
+ */
+const devAllowedOrigins = (process.env.DEV_ALLOWED_ORIGINS ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ["192.168.1.103", ".monkeycode-ai.live"],
+  allowedDevOrigins: devAllowedOrigins.length > 0 ? devAllowedOrigins : undefined,
   reactStrictMode: true,
   images: {
     remotePatterns: [
@@ -23,13 +33,13 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // CORS is owned by src/lib/cors.ts (per-route, origin-specific). Setting
+        // Access-Control-Allow-Origin here used to override those decisions and
+        // also fight vercel.json. Only security headers remain.
         source: "/api/:path*",
         headers: [
-          { key: "Access-Control-Allow-Origin", value: "https://krishiai.live" },
-          { key: "Access-Control-Allow-Methods", value: "GET, POST, OPTIONS" },
-          { key: "Access-Control-Allow-Headers", value: "Content-Type, Authorization" },
           { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
         ],
       },
     ];

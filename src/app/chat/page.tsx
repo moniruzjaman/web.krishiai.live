@@ -17,6 +17,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useSpeechInput } from "@/hooks/use-speech-input";
+import { downscaleImageFile } from "@/lib/image";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 interface Attachment {
@@ -91,7 +92,8 @@ function getFileType(file: File): "image" | "pdf" | "doc" {
 }
 
 const ACCEPTED_TYPES = "image/*,.pdf,.doc,.docx,.txt,.xlsx,.csv";
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+// Keep base64 payload (≈4/3 of the file size) inside the API body cap.
+const MAX_FILE_SIZE = 8 * 1024 * 1024; // 8MB
 
 // ── Provider badge colors ────────────────────────────────────────────────────
 const PROVIDER_COLORS: Record<string, string> = {
@@ -145,20 +147,38 @@ export default function ChatPage() {
     if (!file) return;
 
     if (file.size > MAX_FILE_SIZE) {
-      alert("ফাইল সাইজ ১০MB এর বেশি হতে পারবে না।");
+      alert("ফাইল সাইজ ৮MB এর বেশি হতে পারবে না।");
+      return;
+    }
+
+    const fileType = getFileType(file);
+
+    if (fileType === "image") {
+      // Downscale images so the request stays inside the API's inline-image cap.
+      void downscaleImageFile(file)
+        .then((dataUrl) => {
+          setAttachment({
+            type: fileType,
+            name: file.name,
+            mimeType: "image/jpeg",
+            base64: dataUrl.split(",")[1],
+            preview: dataUrl,
+          });
+        })
+        .catch(() => alert("ছবিটি প্রক্রিয়া করা যায়নি। অন্য ছবি চেষ্টা করুন।"));
+      e.target.value = "";
       return;
     }
 
     const reader = new FileReader();
     reader.onload = () => {
       const base64 = (reader.result as string).split(",")[1];
-      const fileType = getFileType(file);
       setAttachment({
         type: fileType,
         name: file.name,
         mimeType: file.type,
         base64,
-        preview: fileType === "image" ? reader.result as string : undefined,
+        preview: undefined,
       });
     };
     reader.readAsDataURL(file);
