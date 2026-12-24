@@ -13,6 +13,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { corsHeaders } from "@/lib/cors";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { AI_REQUEST_TIMEOUT_MS, GEMINI_MODEL } from "@/lib/ai-models";
 
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_LENGTH = 5000;
@@ -87,12 +88,12 @@ export async function POST(req: NextRequest) {
 
     // API key travels in the x-goog-api-key header — never in the URL, where
     // it would end up in access logs / proxies / error strings.
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
     const res = await fetch(url, {
       method: "POST",
       headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS * 2),
     });
 
     const data = await res.json().catch(() => null);
