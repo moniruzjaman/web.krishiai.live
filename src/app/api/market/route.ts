@@ -1,5 +1,5 @@
 /**
- * /api/market — কৃষি প্রজ্ঞা Enhanced Market Price API
+ * /api/market — Agri Wisdom Enhanced Market Price API
  *
  * Multi-source price data:
  * 1. CORS proxy to DAM (market.dam.gov.bd) for live prices
