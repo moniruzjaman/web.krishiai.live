@@ -1,5 +1,5 @@
 /**
- * NewsWidget.tsx — Enhanced News Widget for কৃষি প্রজ্ঞা
+ * NewsWidget.tsx — Enhanced News Widget for Agri Wisdom
  *
  * 4 tabs:
  * - 📋 দৈনিক বুলেটিন — AI-generated daily agriculture bulletin
