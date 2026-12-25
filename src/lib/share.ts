@@ -1,7 +1,7 @@
 /**
  * share.ts — Social share URL helpers
  *
- * Ported from an earlier prototype (কৃষি প্রজ্ঞা-3.0). Builds share URLs for
+ * Ported from an earlier prototype (Agri Wisdom-3.0). Builds share URLs for
  * common platforms so a farmer can send a diagnosis or soil analysis result
  * to family/neighbors via WhatsApp, Messenger, etc. — no SDK, no app-specific
  * setup, just URL construction (works everywhere, including low-end phones).
