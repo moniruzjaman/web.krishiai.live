@@ -59,9 +59,9 @@ export default function ToolsPage() {
     <div className="min-h-screen bg-gray-50 pb-8 dark:bg-gray-950">
       <section className="relative overflow-hidden bg-gradient-to-br from-[#123d2d] via-[#1b6a49] to-[#0e7490] px-4 pb-7 pt-6 text-white">
         <div className="pointer-events-none absolute -right-8 -top-10 text-[150px] opacity-[0.08]">🌾</div>
-        <p className="mb-2 text-[10px] font-bold tracking-[0.22em] text-white/65">KRISHIAI · DIGITAL AGRICULTURE</p>
+        <p className="mb-2 text-[10px] font-bold tracking-[0.22em] text-white/65">কৃষি প্রজ্ঞা · ডিজিটাল কৃষি</p>
         <h1 className="mb-2 text-2xl font-extrabold">কৃষি টুলস ও লাইভ অ্যাপ</h1>
-        <p className="max-w-xl text-xs leading-relaxed text-white/75">এক জায়গা থেকে কৃষি প্রজ্ঞা-এর নিজস্ব টুল, মাঠপর্যায়ের অ্যাপ, শেখার উপকরণ ও অন্যান্য প্রকাশিত প্রকল্প খুলুন।</p>
+        <p className="max-w-xl text-xs leading-relaxed text-white/75">এক জায়গা থেকে কৃষি প্রজ্ঞার নিজস্ব টুল, মাঠপর্যায়ের অ্যাপ, শেখার উপকরণ ও অন্যান্য প্রকাশিত প্রকল্প খুলুন।</p>
         <div className="mt-4 flex flex-wrap gap-2 text-[10px] font-semibold">
           <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5">📱 মোবাইল-প্রথম</span>
           <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5">🌐 {LIVE_APPS.length}টি প্রকাশিত অ্যাপ</span>
@@ -74,7 +74,7 @@ export default function ToolsPage() {
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
               <h2 className="text-base font-extrabold text-gray-900 dark:text-gray-100">এই প্ল্যাটফর্মের অন্তর্নির্মিত টুল</h2>
-              <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">কৃষি প্রজ্ঞা-এর ভেতরে সরাসরি ব্যবহার করুন</p>
+              <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">কৃষি প্রজ্ঞার ভেতরে সরাসরি ব্যবহার করুন</p>
             </div>
             <span className="rounded-full bg-green-100 px-2.5 py-1 text-[10px] font-bold text-green-800 dark:bg-green-900/40 dark:text-green-300">১০টি টুল</span>
           </div>
