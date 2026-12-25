@@ -296,7 +296,7 @@ export default function DashboardPage() {
       >
         <div className="absolute -bottom-px left-0 right-0 h-5 bg-white rounded-t-[20px]" />
         <div className="text-[11px] text-white/50 tracking-widest font-bold mb-2">
-          KRISHI AI
+          AGRI WISDOM
         </div>
         <h1 className="text-[22px] font-bold text-white mb-1">
           🌐 অর্কেস্ট্রেশন হাব
