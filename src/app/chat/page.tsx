@@ -56,7 +56,7 @@ const WELCOME_MESSAGE: Message = {
   id: "welcome",
   role: "assistant",
   content:
-    "স্বাগতম! আমি কৃষি প্রজ্ঞা সহকারী। আপনার কৃষি সংক্রান্ত যেকোনো প্রশ্ন করুন — ছবি, PDF বা ডকুমেন্ট আপলোড করে ফসলের রোগ নির্ণয় করতে পারেন।",
+    "স্বাগতম! আমি Agri Wisdom সহকারী। আপনার কৃষি সংক্রান্ত যেকোনো প্রশ্ন করুন — ছবি, PDF বা ডকুমেন্ট আপলোড করে ফসলের রোগ নির্ণয় করতে পারেন।",
   timestamp: 0,
 };
 
@@ -298,7 +298,7 @@ export default function ChatPage() {
           <span className="text-xl">🤖</span>
         </div>
         <div className="flex-1">
-          <div className="text-sm font-bold text-white">কৃষি প্রজ্ঞা সহকারী</div>
+          <div className="text-sm font-bold text-white">Agri Wisdom সহকারী</div>
           <div className="flex items-center gap-1">
             <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse-dot" />
             <span className="text-[10px] text-white/70">
