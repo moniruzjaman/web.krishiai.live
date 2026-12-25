@@ -97,7 +97,7 @@ async function reverseGeocode(lat: number, lon: number): Promise<Pick<LocationIn
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=bn&zoom=12`;
     const res = await fetch(url, {
-      headers: { "User-Agent": "কৃষি প্রজ্ঞা/1.0" },
+      headers: { "User-Agent": "Agri Wisdom/1.0" },
     });
     if (!res.ok) throw new Error("Nominatim failed");
     const geo = await res.json();
