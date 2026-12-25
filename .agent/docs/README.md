@@ -1,4 +1,4 @@
-# .graphify — KrishiAI Codebase Insight Graph
+# .graphify — Agri Wisdom Codebase Insight Graph
 
 > **Purpose**: Modular, token-efficient insight files for any AI agent to instantly understand this codebase without reading source code. Each file is self-contained and focused on one domain.
 
