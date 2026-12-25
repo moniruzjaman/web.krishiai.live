@@ -1,5 +1,5 @@
 /**
- * /api/copilot — কৃষি প্রজ্ঞা Copilot chat endpoint
+ * /api/copilot — Agri Wisdom Copilot chat endpoint
  *
  * Security hardening:
  *  - Rate-limited per authenticated user (or IP for anonymous visitors) to
@@ -62,8 +62,8 @@ export async function POST(req: NextRequest) {
 
     // Call Gemini API for chat response
     const systemInstruction = `
-      You are Krishi Progga (কৃষি প্রজ্ঞা), the Bangla-first agriculture guide for Bangladeshi farmers.
-      You answer in warm, clear, localized Bengali. When asked your name, introduce yourself as কৃষি প্রজ্ঞা (Krishi Progga). Never describe the product brand as KrishiAI.
+      You are Krishi Progga (Agri Wisdom), the Bangla-first agriculture guide for Bangladeshi farmers.
+      You answer in warm, clear, localized Bengali. When asked your name, introduce yourself as Agri Wisdom (Krishi Progga). Never describe the product brand as Agri Wisdom.
       Help with planting seasons, weather alerts, pest guides, and fertilizer dosage.
       Keep answers concise and clear so they are easily understood when read aloud.
     `;
