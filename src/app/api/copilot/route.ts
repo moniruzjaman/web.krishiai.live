@@ -1,5 +1,5 @@
 /**
- * /api/copilot — KrishiAI Copilot chat endpoint
+ * /api/copilot — কৃষি প্রজ্ঞা Copilot chat endpoint
  *
  * Security hardening:
  *  - Rate-limited per authenticated user (or IP for anonymous visitors) to
@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
 
     // Call Gemini API for chat response
     const systemInstruction = `
-      You are KrishiAI Copilot, a helpful AI assistant for Bangladeshi farmers.
+      You are কৃষি প্রজ্ঞা Copilot, a helpful AI assistant for Bangladeshi farmers.
       You answer in warm, clear, localized Bengali.
       Help with planting seasons, weather alerts, pest guides, and fertilizer dosage.
       Keep answers concise and clear so they are easily understood when read aloud.
