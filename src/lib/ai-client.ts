@@ -127,7 +127,7 @@ async function callOpenRouter(messages: AIMessage[], options: AICallOptions): Pr
         'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
         'HTTP-Referer': 'https://web.krishiai.live',
-        'X-Title': 'KrishiAI'
+        'X-Title': 'Krishi Proggya'
       },
       signal: timeoutSignal(AI_REQUEST_TIMEOUT_MS),
       body: JSON.stringify({
@@ -207,7 +207,7 @@ async function callGroq(messages: AIMessage[], options: AICallOptions): Promise<
 }
 
 /**
- * Bonus free-tier fallback via the shared KrishiAI Cloudflare gateway
+ * Bonus free-tier fallback via the shared কৃষি প্রজ্ঞা Cloudflare gateway
  * (api.krishiai.live). Only wired in for the generic 'chat' feature —
  * the gateway has its own fixed system prompt, so it can't reproduce
  * this app's per-feature structured-output discipline (diagnose,
