@@ -100,6 +100,7 @@ const NAV_ITEMS = [
       </svg>
     ),
   },
+  { href: "/about", label: "পরিচিতি", icon: <span aria-hidden="true">ℹ️</span> },
 ];
 
 export default function BottomNav() {
