@@ -1,5 +1,5 @@
 /**
- * NewsWidget.tsx — Enhanced News Widget for KrishiAI
+ * NewsWidget.tsx — Enhanced News Widget for কৃষি প্রজ্ঞা
  *
  * 4 tabs:
  * - 📋 দৈনিক বুলেটিন — AI-generated daily agriculture bulletin
