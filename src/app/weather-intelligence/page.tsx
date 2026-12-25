@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: "/weather-intelligence" },
   openGraph: {
-    title: "আবহাওয়া বুদ্ধিমত্তা | KrishiAI",
+    title: "আবহাওয়া বুদ্ধিমত্তা | কৃষি প্রজ্ঞা",
     description:
       "১৪ শ্রেণির ঝুঁকি বিশ্লেষণ, রোগের পূর্বাভাস, ফসল ক্যালেন্ডার ও AI সুপারিশ — সম্পূর্ণ বিনামূল্যে।",
     type: "website",
