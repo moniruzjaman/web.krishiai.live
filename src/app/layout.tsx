@@ -12,12 +12,13 @@ import ClientShell from "@/components/ClientShell";
 import Providers from "@/components/Providers";
 
 export const metadata: Metadata = {
-  title: "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
+  applicationName: "কৃষি প্রজ্ঞা",
+  title: "কৃষি প্রজ্ঞা — শিখি, শিখাই, এগিয়ে যাই",
   description:
-    "বাংলাদেশের কৃষকদের জন্য বাংলা-প্রথম স্মার্ট কৃষি প্ল্যাটফর্ম — ফসল নির্ণয়, আবহাওয়া বুদ্ধিমত্তা, মাটি, বাজার, কৃষি টুল ও শেখার উপকরণ।",
+    "কৃষি প্রজ্ঞা বাংলাদেশের কৃষকদের জন্য বাংলা-প্রথম জ্ঞানভিত্তিক কৃষি সহায়ক প্ল্যাটফর্ম — ফসল নির্ণয়, আবহাওয়া, মাটি, বাজার, কৃষি টুল ও শেখার উপকরণ।",
   keywords: [
     "কৃষি",
-    "KrishiAI",
+    "কৃষি প্রজ্ঞা",
     "বাংলাদেশ",
     "কৃষক",
     "ফসল",
@@ -43,27 +44,27 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "KrishiAI",
+    title: "কৃষি প্রজ্ঞা",
   },
-  metadataBase: new URL("https://webkrishiailive.vercel.app"),
+  metadataBase: new URL("https://web.krishiai.live"),
   openGraph: {
-    title: "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
-    description: "চাষাবাদের জন্য স্মার্ট ও নির্ভরযোগ্য",
+    title: "কৃষি প্রজ্ঞা – কৃষি প্রজ্ঞা প্ল্যাটফর্ম",
+    description: "শিখি, শিখাই, এগিয়ে যাই — জ্ঞানভিত্তিক কৃষির সহযাত্রী।",
     type: "website",
     url: "/",
-    siteName: "KrishiAI",
+    siteName: "কৃষি প্রজ্ঞা",
     images: [
       {
         url: "/og-image.jpeg",
         width: 1200,
         height: 630,
-        alt: "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
+        alt: "কৃষি প্রজ্ঞা — শিখি, শিখাই, এগিয়ে যাই",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
+    title: "কৃষি প্রজ্ঞা – কৃষি প্রজ্ঞা প্ল্যাটফর্ম",
     description: "চাষাবাদের জন্য স্মার্ট ও নির্ভরযোগ্য",
     images: ["/og-image.jpeg"],
   },
