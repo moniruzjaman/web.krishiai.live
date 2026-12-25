@@ -2,7 +2,7 @@
  * InstallPrompt.tsx — PWA Install Banner
  *
  * Features:
- * - Shows a dismissible banner prompting the user to install কৃষি প্রজ্ঞা
+ * - Shows a dismissible banner prompting the user to install Agri Wisdom
  * - Stores deferred prompt globally so profile page button can also trigger install
  * - Detects iOS Safari for manual install instructions
  * - Persists dismissal in localStorage so it's not annoying
@@ -151,7 +151,7 @@ export default function InstallPrompt() {
             <div className="text-white/70 text-[12px] leading-relaxed mb-3">
               {isIOS
                 ? "Safari এর Share বাটন থেকে 'হোম স্ক্রিনে যোগ করুন' সিলেক্ট করুন"
-                : "কৃষি প্রজ্ঞা আপনার ফোনে ইনস্টল করুন — দ্রুত অ্যাক্সেস, অফলাইন সাপোর্ট"}
+                : "Agri Wisdom আপনার ফোনে ইনস্টল করুন — দ্রুত অ্যাক্সেস, অফলাইন সাপোর্ট"}
             </div>
             <div className="flex gap-2">
               {isIOS ? (
