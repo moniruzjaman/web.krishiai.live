@@ -187,7 +187,7 @@ export default function AIChatWidget() {
           🤖
         </div>
         <div className="flex-1 min-w-0">
-          <div className="text-[13px] font-bold text-gray-900 dark:text-gray-100">কৃষি AI সহকারী</div>
+          <div className="text-[13px] font-bold text-gray-900 dark:text-gray-100">কৃষি প্রজ্ঞা সহকারী</div>
           <div className="flex items-center gap-1">
             <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse-dot" />
             <span className="text-[10px] text-green-700">অনলাইন · প্রশ্ন করুন</span>
@@ -247,7 +247,7 @@ export default function AIChatWidget() {
               <div className="text-center py-4">
                 <div className="text-3xl mb-2">🌾</div>
                 <div className="text-[12px] text-gray-500 mb-3">
-                  আমি কৃষি AI সহকারী। আপনার কৃষি সংক্রান্ত প্রশ্ন করুন!
+                  আমি কৃষি প্রজ্ঞা সহকারী। আপনার কৃষি সংক্রান্ত প্রশ্ন করুন!
                 </div>
                 {/* 8 category quick-chips (ported from krishi-ai reference) */}
                 <div className="flex gap-1.5 flex-wrap justify-center">
