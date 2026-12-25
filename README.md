@@ -196,8 +196,8 @@ npm run lint           # eslint
 
 | ওয়ার্কফ্লো | ফাইল | যাচাই |
 | ----------- | ---- | ----- |
-| KrishiAI — Validate | `.github/workflows/validate.yml` | `npm ci` → `typecheck` → `lint` → `test` → `test:news` → `build` |
-| KrishiAI — Branding Check | `.github/workflows/branding-check.yml` | ব্র্যান্ডিং ফাইল, মেটা ট্যাগ, ম্যানিফেস্ট, build |
+| কৃষি প্রজ্ঞা — Validate | `.github/workflows/validate.yml` | `npm ci` → `typecheck` → `lint` → `test` → `test:news` → `build` |
+| কৃষি প্রজ্ঞা — Branding Check | `.github/workflows/branding-check.yml` | ব্র্যান্ডিং ফাইল, মেটা ট্যাগ, ম্যানিফেস্ট, build |
 
 ট্রিগার ব্রাঞ্চ: `main`, `production`, `production-v2`, `v3.0.0`, `v4.0`
 
