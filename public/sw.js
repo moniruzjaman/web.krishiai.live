@@ -20,11 +20,13 @@ const PRE_CACHE_URLS = [
   '/manifest.json',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
+  '/apple-touch-icon.png',
   '/offline.html',
   '/chat',
   '/tools',
   '/learn',
   '/profile',
+  '/about',
 ];
 
 // Install event — pre-cache shell assets

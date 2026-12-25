@@ -12,6 +12,7 @@ const SIDEBAR_LINKS = [
   { href: "/analyzer", icon: "📷", label: "এনালাইজার" },
   { href: "/learn", icon: "📚", label: "শিক্ষা" },
   { href: "/profile", icon: "👤", label: "প্রোফাইল" },
+  { href: "/about", icon: "ℹ️", label: "পরিচিতি" },
   { href: "/chat", icon: "💬", label: "চ্যাট" },
 ];
 

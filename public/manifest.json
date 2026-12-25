@@ -6,13 +6,21 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait-primary",
   "dir": "ltr",
   "lang": "bn",
   "background_color": "#0b6623",
   "theme_color": "#0b6623",
-  "categories": ["agriculture", "education", "utilities", "productivity"],
+  "categories": [
+    "agriculture",
+    "education",
+    "utilities",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png",
@@ -45,21 +53,48 @@
       "short_name": "নির্ণয়",
       "description": "ফসলের রোগ চিহ্নিত করুন",
       "url": "/analyzer",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "AI চ্যাট",
       "short_name": "চ্যাট",
       "description": "কৃষি AI সহকারীর সাথে কথা বলুন",
       "url": "/chat",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "আবহাওয়া ও টুলস",
       "short_name": "টুলস",
       "description": "আবহাওয়া, মাটি বিশ্লেষণ ও অন্যান্য টুলস",
       "url": "/tools",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "অ্যাপ পরিচিতি",
+      "short_name": "পরিচিতি",
+      "description": "KrishiAI, এর লেখক ও প্রকল্পের তথ্য",
+      "url": "/about",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ],
   "screenshots": [],
