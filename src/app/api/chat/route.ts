@@ -1,5 +1,5 @@
 /**
- * /api/chat — KrishiAI Chat API (Multimodal)
+ * /api/chat — কৃষি প্রজ্ঞা Chat API (Multimodal)
  *
  * Supports text + image/PDF/doc attachments via Gemini 3.5 Flash.
  * Provider waterfall: Gemini (multimodal) → OpenRouter → Groq → Offline
