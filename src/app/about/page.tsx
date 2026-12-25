@@ -33,8 +33,8 @@ export default function AboutPage() {
   return (
     <div className="min-h-screen bg-gray-50 pb-10 dark:bg-gray-950">
       <header className="bg-gradient-to-br from-[#123d2d] via-[#1b6a49] to-[#0e7490] px-5 pb-8 pt-7 text-white">
-        <p className="text-[10px] font-bold tracking-[0.2em] text-white/60">KRISHIAI · ABOUT</p>
-        <h1 className="mt-2 text-2xl font-extrabold">{en ? "About কৃষি প্রজ্ঞা" : "কৃষি প্রজ্ঞা সম্পর্কে"}</h1>
+        <p className="text-[10px] font-bold tracking-[0.2em] text-white/60">কৃষি প্রজ্ঞা · আমাদের সম্পর্কে</p>
+        <h1 className="mt-2 text-2xl font-extrabold">{en ? "About Krishi Progga" : "কৃষি প্রজ্ঞা সম্পর্কে"}</h1>
         <p className="mt-2 max-w-xl text-xs leading-relaxed text-white/80">
           {en ? "A Bangla-first smart agriculture platform connecting field observations, trusted knowledge and practical digital tools." : "মাঠের পর্যবেক্ষণ, নির্ভরযোগ্য কৃষি জ্ঞান এবং ব্যবহারিক ডিজিটাল টুলকে একত্রে যুক্ত করা বাংলা-প্রথম স্মার্ট কৃষি প্ল্যাটফর্ম।"}
         </p>
@@ -44,7 +44,7 @@ export default function AboutPage() {
         <section className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
           <h2 className="text-base font-extrabold text-gray-900 dark:text-gray-100">{en ? "Purpose" : "উদ্দেশ্য"}</h2>
           <p className="mt-2 text-xs leading-relaxed text-gray-600 dark:text-gray-300">
-            {en ? "কৃষি প্রজ্ঞা helps farmers, learners and agricultural extension professionals find useful crop, weather, soil, market and learning resources in one accessible place. It is designed to make information easier to discover, understand and act on." : "কৃষক, শিক্ষার্থী ও কৃষি সম্প্রসারণকর্মীদের জন্য ফসল, আবহাওয়া, মাটি, বাজার এবং শেখার উপকরণ এক জায়গায় সহজে খুঁজে পাওয়া, বোঝা ও কাজে লাগানোর সুযোগ তৈরি করাই কৃষি প্রজ্ঞা-এর লক্ষ্য।"}
+            {en ? "Krishi Progga helps farmers, learners and agricultural extension professionals find useful crop, weather, soil, market and learning resources in one accessible place. It is designed to make information easier to discover, understand and act on." : "কৃষক, শিক্ষার্থী ও কৃষি সম্প্রসারণকর্মীদের জন্য ফসল, আবহাওয়া, মাটি, বাজার এবং শেখার উপকরণ এক জায়গায় সহজে খুঁজে পাওয়া, বোঝা ও কাজে লাগানোর সুযোগ তৈরি করাই কৃষি প্রজ্ঞার লক্ষ্য।"}
           </p>
         </section>
 
