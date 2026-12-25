@@ -103,7 +103,7 @@ export default function AboutPage() {
             <div className="flex justify-between gap-3"><dt className="text-gray-500">{en ? "Technology" : "প্রযুক্তি"}</dt><dd className="text-right text-gray-700 dark:text-gray-300">Next.js · React · TypeScript · Tailwind · Supabase · PWA</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-gray-500">{en ? "Cost approach" : "ব্যবহার নীতি"}</dt><dd className="text-right text-gray-700 dark:text-gray-300">{en ? "Free-first" : "Free-first · বিনামূল্য অগ্রাধিকার"}</dd></div>
           </dl>
-          <p className="mt-3 text-[10px] leading-relaxed text-gray-400">{en ? "কৃষি প্রজ্ঞা (Krishi Proggya) is an independent digital agriculture project and is not an official government portal or an endorsement by DAE." : "কৃষি প্রজ্ঞা একটি স্বতন্ত্র ডিজিটাল কৃষি প্রকল্প; এটি সরকারি পোর্টাল নয় এবং DAE-এর আনুষ্ঠানিক অনুমোদন বা সমর্থন হিসেবে উপস্থাপিত নয়।"}</p>
+          <p className="mt-3 text-[10px] leading-relaxed text-gray-400">{en ? "Krishi Proggya is an independent digital agriculture project and is not an official government portal or an endorsement by DAE." : "কৃষি প্রজ্ঞা একটি স্বতন্ত্র ডিজিটাল কৃষি প্রকল্প; এটি সরকারি পোর্টাল নয় এবং DAE-এর আনুষ্ঠানিক অনুমোদন বা সমর্থন হিসেবে উপস্থাপিত নয়।"}</p>
           <Link href="/tools" className="mt-4 inline-flex rounded-full bg-green-700 px-4 py-2 text-[11px] font-bold text-white no-underline">{en ? "Explore all tools" : "সব টুল দেখুন"} →</Link>
         </section>
       </div>
