@@ -1,6 +1,6 @@
 # .agent — Unified Documentation & Orchestration Hub
 
-Centralized repository for **PWA documentation**, **agent orchestration**, and **CI/CD workflows** for the KrishiAI platform.
+Centralized repository for **PWA documentation**, **agent orchestration**, and **CI/CD workflows** for the কৃষি প্রজ্ঞা platform.
 
 ## Structure
 
