@@ -6,9 +6,9 @@
  * A self-contained tabbed dashboard embedded at /weather-intelligence:
  *   [ ওভারভিউ | আবহাওয়া | ঝুঁকি | ক্যালেন্ডার ]
  *
- * Bangla first: every label defaults to Bangla via কৃষি প্রজ্ঞা's LanguageContext.
+ * Bangla first: every label defaults to Bangla via Agri Wisdom's LanguageContext.
  * Zero new npm dependencies — data layer is in hooks/use-kwi.ts, charts are
- * inline SVG, UI primitives are local or already shipped with কৃষি প্রজ্ঞা.
+ * inline SVG, UI primitives are local or already shipped with Agri Wisdom.
  */
 
 import { useState } from "react";
