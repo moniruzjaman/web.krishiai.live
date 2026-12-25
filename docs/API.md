@@ -1,8 +1,8 @@
-# KrishiAI Shared API — for other KrishiAI projects
+# Agri Wisdom Shared API — for other Agri Wisdom projects
 
 Base URL: `https://web.krishiai.live/api`
 
-This is the shared backend every KrishiAI project can call directly:
+This is the shared backend every Agri Wisdom project can call directly:
 web app, the Expo mobile app, `cabi.krishiai.live`, `game.krishiai.live`,
 and anything else under the `krishiai.live` umbrella. No API key is
 required for read endpoints — CORS is open to any `*.krishiai.live`
