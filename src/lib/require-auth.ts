@@ -1,7 +1,7 @@
 /**
  * require-auth.ts — Server-side authentication guard for privileged API routes
  *
- * The /api/dashboard/* surface exposes internal orchestration telemetry,
+ * The /api/dashboard/* surface exposes internal provider telemetry,
  * provider configuration and deployment history. It must only be reachable by
  * signed-in users (the dashboard UI itself is a client component that calls
  * these endpoints with the Supabase session cookie attached).
@@ -27,7 +27,7 @@ function operatorAllowlist(): string[] {
  * Operator gate for internal telemetry (/api/dashboard/*).
  *
  * Being merely signed in is not enough to read provider configuration,
- * orchestration counters and deployment metadata. When OPERATOR_EMAILS is set,
+ * usage counters and deployment metadata. When OPERATOR_EMAILS is set,
  * only those accounts pass. When it is unset (fresh clones, previews) any
  * authenticated user is allowed, which keeps local/dev usable — set the env var
  * in production.

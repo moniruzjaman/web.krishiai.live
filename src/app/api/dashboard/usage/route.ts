@@ -3,12 +3,11 @@
  *
  * Returns aggregated token usage, feature breakdown, and quota info.
  * Pulls from Supabase usage_logs when available, otherwise returns
- * in-memory orchestration stats.
+ * empty provider breakdown (no orchestration layer).
  */
 
 import { NextRequest } from 'next/server'
 import { handleOptions, corsNextResponse } from '@/lib/cors'
-import { getOrchestrationStats } from '@/lib/openrouter'
 import { requireOperator } from '@/lib/require-auth'
 
 export async function OPTIONS(request: NextRequest) {
@@ -30,19 +29,16 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
   const period = searchParams.get('period') || 'today' // today | week | month
 
-  // Get in-memory orchestration stats
-  const orchestration = getOrchestrationStats()
-
-  // Provider usage breakdown
-  const providerBreakdown = orchestration.providers.map(p => ({
-    name: p.name,
-    totalCalls: p.totalCalls,
-    totalTokens: p.totalTokens,
-    avgLatencyMs: p.avgLatencyMs,
-    status: p.status,
-    lastSuccess: p.lastSuccess ? new Date(p.lastSuccess).toISOString() : null,
-    lastFailure: p.lastFailure ? new Date(p.lastFailure).toISOString() : null,
-  }))
+  // No orchestration layer: provider breakdown is empty.
+  const providerBreakdown: Array<{
+    name: string;
+    totalCalls: number;
+    totalTokens: number;
+    avgLatencyMs: number;
+    status: string;
+    lastSuccess: string | null;
+    lastFailure: string | null;
+  }> = []
 
   // Feature quota info (static reference for free tier)
   const quotaReference = {
@@ -70,9 +66,6 @@ export async function GET(request: NextRequest) {
       },
       providers: providerBreakdown,
       quotaReference,
-      orchestration: {
-        taskRoutingMap: orchestration.taskRoutingMap,
-      },
     },
     { origin, methods: ['GET'], headers: { 'Cache-Control': 'private, no-store' } }
   )

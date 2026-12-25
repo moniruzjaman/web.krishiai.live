@@ -33,14 +33,6 @@ interface SystemStatus {
   version: string;
   database: DatabaseInfo;
   providers: Record<string, ProviderInfo>;
-  orchestration: {
-    totalCalls: number;
-    totalTokens: number;
-    healthyProviders: number;
-    degradedProviders: number;
-    downProviders: number;
-    taskRoutingMap: Record<string, string[]>;
-  };
   deployment: {
     platform: string;
     region: string;
@@ -142,97 +134,6 @@ function ProviderIcon({ name }: { name: string }) {
   return <span className="text-lg">{icons[name] || "🤖"}</span>;
 }
 
-// ── Orchestration Graph (visual) ─────────────────────────────────────────────
-function OrchestrationGraph({
-  routingMap,
-}: {
-  routingMap: Record<string, string[]>;
-}) {
-  const taskGroups = [
-    {
-      label: "ব্যবহারকারী সেবা",
-      tasks: ["chat", "diagnose", "soil_analysis", "crop_database", "news_bulletin"],
-    },
-    {
-      label: "অর্কেস্ট্রেশন",
-      tasks: ["schema", "infra", "refactor", "validation", "polish", "automation"],
-    },
-  ];
-
-  return (
-    <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 border border-gray-200 dark:border-gray-700">
-      <div className="flex items-center gap-2 mb-3">
-        <span className="text-base">🌐</span>
-        <span className="text-sm font-bold text-gray-900 dark:text-gray-100">
-          অর্কেস্ট্রেশন গ্রাফ
-        </span>
-      </div>
-
-      {/* OpenProvider Node */}
-      <div className="flex justify-center mb-3">
-        <div className="bg-[#1b4332] text-white text-xs font-bold px-4 py-2 rounded-lg">
-          OpenProvider (কেন্দ্রীয়)
-        </div>
-      </div>
-
-      <div className="flex justify-center mb-3">
-        <div className="w-px h-4 bg-gray-300 dark:bg-gray-600" />
-      </div>
-
-      {/* Task Groups */}
-      <div className="grid grid-cols-2 gap-3 mb-3">
-        {taskGroups.map((group) => (
-          <div key={group.label}>
-            <div className="text-[10px] font-bold text-gray-500 dark:text-gray-400 mb-2 text-center">
-              {group.label}
-            </div>
-            <div className="space-y-1">
-              {group.tasks.map((task) => {
-                const providers = routingMap[task] || [];
-                return (
-                  <div
-                    key={task}
-                    className="bg-white dark:bg-gray-700 rounded-lg p-2 border border-gray-200 dark:border-gray-600"
-                  >
-                    <div className="text-[10px] font-bold text-gray-700 dark:text-gray-300 mb-1">
-                      {task}
-                    </div>
-                    <div className="flex gap-1">
-                      {providers.map((p, i) => (
-                        <span
-                          key={p}
-                          className="text-[8px] bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-1.5 py-0.5 rounded-full"
-                        >
-                          {i === 0 ? "1st " : i === 1 ? "2nd " : "3rd "}
-                          {p}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="flex justify-center mb-3">
-        <div className="w-px h-4 bg-gray-300 dark:bg-gray-600" />
-      </div>
-
-      {/* Vercel Node */}
-      <div className="flex justify-center">
-        <div className="bg-black text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5">
-          <svg width="12" height="12" viewBox="0 0 76 65" fill="white">
-            <path d="M37.5274 0L75.0548 65H0L37.5274 0Z" />
-          </svg>
-          Vercel (স্থাপনা)
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ── Main Component ───────────────────────────────────────────────────────────
 export default function DashboardPage() {
   const [status, setStatus] = useState<SystemStatus | null>(null);
@@ -299,34 +200,34 @@ export default function DashboardPage() {
           KRISHI AI
         </div>
         <h1 className="text-[22px] font-bold text-white mb-1">
-          🌐 অর্কেস্ট্রেশন হাব
+          Krishi AI
         </h1>
         <p className="text-[11px] text-white/60">
-          OpenProvider কেন্দ্রীয় মনিটরিং ড্যাশবোর্ড
+          Systems monitoring dashboard
         </p>
 
         {/* Quick stats row */}
         <div className="grid grid-cols-4 gap-2 mt-4">
           {[
             {
-              value: status?.orchestration?.totalCalls || 0,
-              label: "মোট কল",
-              icon: "📞",
+              value: status?.providers?.gemini?.keyConfigured ? 1 : 0,
+              label: "গেমিনি কী",
+              icon: "✨",
             },
             {
-              value: status?.orchestration?.totalTokens || 0,
-              label: "টোকেন",
-              icon: "🪙",
+              value: status?.providers?.openrouter?.keyConfigured ? 1 : 0,
+              label: "ওপেনরাউটার কী",
+              icon: "🔀",
             },
             {
-              value: status?.orchestration?.healthyProviders || 0,
-              label: "সুস্থ",
-              icon: "✅",
+              value: status?.providers?.groq?.keyConfigured ? 1 : 0,
+              label: "গ্রোক কী",
+              icon: "⚡",
             },
             {
-              value: status?.orchestration?.downProviders || 0,
-              label: "অকার্যকর",
-              icon: "❌",
+              value: status?.database?.status === "connected" ? 1 : 0,
+              label: "ডাটাবেস",
+              icon: "🗄️",
             },
           ].map((stat, i) => (
             <div
@@ -540,12 +441,6 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* ═══ Orchestration Graph ══════════════════════════════════════════ */}
-        {status?.orchestration?.taskRoutingMap && (
-          <OrchestrationGraph
-            routingMap={status.orchestration.taskRoutingMap}
-          />
-        )}
 
         {/* ═══ Deployment History ═══════════════════════════════════════════ */}
         {deployments && (

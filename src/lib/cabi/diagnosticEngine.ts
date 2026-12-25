@@ -531,7 +531,7 @@ export function generateIPMRecommendations(diagnosis: {
 }
 
 /**
- * Main diagnostic function that orchestrates the offline diagnosis process.
+ * Main diagnostic function that runs the offline diagnosis process.
  */
 export function diagnoseOffline(inputData: {
   symptoms: SymptomInput;
