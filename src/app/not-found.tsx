@@ -1,5 +1,5 @@
 /**
- * কৃষি প্রজ্ঞা — Custom 404 Page (Bengali)
+ * Agri Wisdom — Custom 404 Page (Bengali)
  */
 import Link from "next/link";
 
