@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import GitHubGuides from "@/components/GitHubGuides";
 import { LEARN_CATEGORIES, LEARN_MODULES, type LearnCategory } from "@/lib/cabiLearnData";
 
 // ── Quiz Questions ────────────────────────────────────────────────────────────
@@ -534,6 +535,7 @@ export default function LearnPage() {
           </div>
         </div>
       </div>
+      <GitHubGuides />
     </div>
   );
 }
