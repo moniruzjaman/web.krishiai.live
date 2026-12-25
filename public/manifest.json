@@ -1,8 +1,8 @@
 {
-  "name": "কৃষি প্রজ্ঞা",
-  "short_name": "কৃষি প্রজ্ঞা",
+  "name": "Agri Wisdom — Agricultural Knowledge & Advisory",
+  "short_name": "Agri Wisdom",
   "id": "/?source=pwa",
-  "description": "শিখি, শিখাই, এগিয়ে যাই — বাংলাদেশের কৃষকদের জন্য বাংলা-প্রথম জ্ঞানভিত্তিক কৃষি প্ল্যাটফর্ম।",
+  "description": "Learn, Teach, Progress — a Bangla-first agricultural knowledge and advisory platform.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -63,7 +63,7 @@
     {
       "name": "AI চ্যাট",
       "short_name": "চ্যাট",
-      "description": "কৃষি AI সহকারীর সাথে কথা বলুন",
+      "description": "Agri Wisdom সহকারীর সাথে কথা বলুন",
       "url": "/chat",
       "icons": [
         {
@@ -87,7 +87,7 @@
     {
       "name": "অ্যাপ পরিচিতি",
       "short_name": "পরিচিতি",
-      "description": "KrishiAI, এর লেখক ও প্রকল্পের তথ্য",
+      "description": "Agri Wisdom, এর লেখক ও প্রকল্পের তথ্য",
       "url": "/about",
       "icons": [
         {
