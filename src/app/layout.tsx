@@ -14,7 +14,7 @@ import Providers from "@/components/Providers";
 export const metadata: Metadata = {
   title: "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
   description:
-    "চাষাবাদের জন্য স্মার্ট ও নির্ভরযোগ্য",
+    "বাংলাদেশের কৃষকদের জন্য বাংলা-প্রথম স্মার্ট কৃষি প্ল্যাটফর্ম — ফসল নির্ণয়, আবহাওয়া বুদ্ধিমত্তা, মাটি, বাজার, কৃষি টুল ও শেখার উপকরণ।",
   keywords: [
     "কৃষি",
     "KrishiAI",
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     "crop diagnosis",
     "agri-tech",
   ],
-  authors: [{ name: "KrishiAI Team" }],
+  authors: [{ name: "Abu Md. Moniruzjaman", url: "https://moniruzjaman.github.io/portfolio/" }],
   manifest: "/manifest.json",
   icons: {
     icon: [
