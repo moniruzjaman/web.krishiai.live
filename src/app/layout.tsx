@@ -62,7 +62,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
+    title: "কৃষি প্রজ্ঞা | স্মার্ট কৃষি জ্ঞান ও পরামর্শ",
     description: "চাষাবাদের জন্য স্মার্ট ও নির্ভরযোগ্য",
     images: ["/og-image.jpeg"],
   },
@@ -84,8 +84,8 @@ export default function RootLayout({
         />
         <meta name="theme-color" content="#0B4D2A" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
-        <link rel="icon" type="image/png" href="/icons/icon-192.png" sizes="192x192" />
-        <link rel="icon" type="image/png" href="/icons/icon-512.png" sizes="512x512" />
+        <link rel="icon" type="image/png" href="/brand-logo.png" sizes="192x192" />
+        
       </head>
       <body
         className="antialiased bg-background text-foreground"
