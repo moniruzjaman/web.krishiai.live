@@ -1,7 +1,7 @@
 # INDEX — Complete File & Route Map
 
 ## Project Identity
-- **Name**: KrishiAI (কৃষি AI)
+- **Name**: কৃষি প্রজ্ঞা (কৃষি প্রজ্ঞা)
 - **URL**: https://web.krishiai.live
 - **Repo**: moniruzjaman/web.krishiai.live
 - **Branches**: main, v4.0
