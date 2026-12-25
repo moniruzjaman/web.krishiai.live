@@ -1,7 +1,7 @@
-# KrishiAI — Project Overview
+# কৃষি প্রজ্ঞা — Project Overview
 
 ## Identity
-- **Name:** KrishiAI (কৃষি AI)
+- **Name:** কৃষি প্রজ্ঞা (কৃষি প্রজ্ঞা)
 - **URL:** https://web.krishiai.live
 - **Stack:** Next.js 16 (App Router) + React 19 + Tailwind CSS 4 + TypeScript
 - **Runtime:** Bun (build + install) | Vercel (deploy, HK region)
