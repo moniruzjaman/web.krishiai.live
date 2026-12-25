@@ -137,7 +137,7 @@ export default function TopNavbar() {
         }`}
       >
         <div className="flex justify-between items-center mb-6">
-          <span className="text-lg font-bold text-[#1b8a3e]">কৃষি AI</span>
+          <span className="text-lg font-bold text-[#1b8a3e]">কৃষি প্রজ্ঞা</span>
           <button
             onClick={() => setSidebarOpen(false)}
             className="bg-none border-none text-xl cursor-pointer text-gray-700 dark:text-gray-300"
