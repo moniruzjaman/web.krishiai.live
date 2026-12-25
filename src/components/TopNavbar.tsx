@@ -185,7 +185,7 @@ export default function TopNavbar() {
 
         {/* Logo */}
         <div className="w-[30px] h-[30px] rounded-full flex items-center justify-center shrink-0 overflow-hidden">
-          <img src="/logo.jpeg" alt="কৃষি প্রজ্ঞা Logo" width="30" height="30" className="w-full h-full object-cover rounded-full" />
+          <img src="/logo.jpeg" alt="কৃষি প্রজ্ঞা" width="30" height="30" className="w-full h-full object-cover rounded-full" />
         </div>
 
         {/* Spacer */}
