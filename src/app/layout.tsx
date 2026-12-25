@@ -12,13 +12,13 @@ import ClientShell from "@/components/ClientShell";
 import Providers from "@/components/Providers";
 
 export const metadata: Metadata = {
-  applicationName: "কৃষি প্রজ্ঞা",
-  title: "কৃষি প্রজ্ঞা — শিখি, শিখাই, এগিয়ে যাই",
+  applicationName: "Agri Wisdom",
+  title: "Agri Wisdom — Learn, Teach, Progress",
   description:
-    "কৃষি প্রজ্ঞা বাংলাদেশের কৃষকদের জন্য বাংলা-প্রথম জ্ঞানভিত্তিক কৃষি সহায়ক প্ল্যাটফর্ম — ফসল নির্ণয়, আবহাওয়া, মাটি, বাজার, কৃষি টুল ও শেখার উপকরণ।",
+    "Agri Wisdom বাংলাদেশের কৃষকদের জন্য বাংলা-প্রথম জ্ঞানভিত্তিক কৃষি সহায়ক প্ল্যাটফর্ম — ফসল নির্ণয়, আবহাওয়া, মাটি, বাজার, কৃষি টুল ও শেখার উপকরণ।",
   keywords: [
     "কৃষি",
-    "কৃষি প্রজ্ঞা",
+    "Agri Wisdom",
     "বাংলাদেশ",
     "কৃষক",
     "ফসল",
@@ -44,28 +44,28 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "কৃষি প্রজ্ঞা",
+    title: "Agri Wisdom",
   },
   metadataBase: new URL("https://webkrishiailive.vercel.app"),
   alternates: { canonical: "/" },
   openGraph: {
-    title: "কৃষি প্রজ্ঞা — শিখি, শিখাই, এগিয়ে যাই",
+    title: "Agri Wisdom — শিখি, শিখাই, এগিয়ে যাই",
     description: "শিখি, শিখাই, এগিয়ে যাই — জ্ঞানভিত্তিক কৃষির সহযাত্রী।",
     type: "website",
     url: "/",
-    siteName: "কৃষি প্রজ্ঞা",
+    siteName: "Agri Wisdom",
     images: [
       {
         url: "/og-image.jpeg",
         width: 1200,
         height: 630,
-        alt: "কৃষি প্রজ্ঞা — শিখি, শিখাই, এগিয়ে যাই",
+        alt: "Agri Wisdom — শিখি, শিখাই, এগিয়ে যাই",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "কৃষি প্রজ্ঞা — শিখি, শিখাই, এগিয়ে যাই",
+    title: "Agri Wisdom — শিখি, শিখাই, এগিয়ে যাই",
     description: "শিখি, শিখাই, এগিয়ে যাই — জ্ঞানভিত্তিক কৃষির সহযাত্রী।",
     images: ["/og-image.jpeg"],
   },
