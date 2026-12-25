@@ -65,7 +65,7 @@ Provider call ──→ Success? ──→ Return result + log usage to Supabase
 
 Source of truth: `.agent/orchestration/agentic.json` ("meta-mcp-hub") · entrypoint: `agents/openprovider.js`
 
-This is a **separate** system used to automate work on the KrishiAI codebase
+This is a **separate** system used to automate work on the Agri Wisdom codebase
 itself (schema sync, CI/CD, refactors, doc polish) — it never touches the
 live farmer-facing chat/diagnosis flow above. It also uses free-tier routing:
 
