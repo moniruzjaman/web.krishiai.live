@@ -1,274 +1,140 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
+import { LIVE_APPS, type LiveAppCategory } from "@/lib/liveApps";
 
-const TOOLS = [
-  {
-    icon: "🌦️",
-    title: "আবহাওয়া বুদ্ধিমত্তা",
-    sub: "১৪ শ্রেণির ঝুঁকি, রোগ পূর্বাভাস, ফসল ক্যালেন্ডার ও AI সুপারিশ",
-    cat: "KWI ENGINE",
-    catColor: "#0369a1",
-    bg: "linear-gradient(135deg,#e0f2fe,#cffafe)",
-    to: "/weather-intelligence",
-    badge: "সক্রিয়",
-  },
-  {
-    icon: "🌿",
-    title: "উদ্ভিদ স্বাস্থ্য বিশেষজ্ঞ",
-    sub: "CABI Plantwise পদ্ধতিতে পেশাদার রোগ নির্ণয়",
-    cat: "PLANT HEALTH",
-    catColor: "#ca8a04",
-    bg: "linear-gradient(135deg,#fef9c3,#fef3c7)",
-    to: "/tools/plant-health",
-    badge: "AI চালিত",
-  },
-  {
-    icon: "🧪",
-    title: "বালাইনাশক বিশেষজ্ঞ",
-    sub: "মিক্সিং চেক, IRAC রোটেশন ও সতর্কতা",
-    cat: "PESTICIDE",
-    catColor: "#b91c1c",
-    bg: "linear-gradient(135deg,#fee2e2,#fce7f3)",
-    to: "/tools/pesticide",
-    badge: "সক্রিয়",
-  },
-  {
-    icon: "🏺",
-    title: "মৃত্তিকা অডিট",
-    sub: "সার ক্যালকুলেটর, pH বিশ্লেষণ ও মাটি নির্ণয়",
-    cat: "SOIL SCIENCE",
-    catColor: "#9d174d",
-    bg: "linear-gradient(135deg,#fce7f3,#ede9fe)",
-    to: "/tools/soil",
-    badge: "সক্রিয়",
-  },
-  {
-    icon: "🌾",
-    title: "শস্য সুরক্ষা লাইব্রেরি",
-    sub: "১৫+ ফসলের বিস্তারিত চাষ পদ্ধতি ও পরামর্শ",
-    cat: "CROP LIBRARY",
-    catColor: "#166534",
-    bg: "linear-gradient(135deg,#dcfce7,#d1fae5)",
-    to: "/tools/crop-library",
-    badge: "সক্রিয়",
-  },
-  {
-    icon: "📈",
-    title: "ফলন পূর্বাভাস",
-    sub: "ফলন অনুমান, আয় হিসাব ও মৌসুম ক্যালেন্ডার",
-    cat: "YIELD FORECAST",
-    catColor: "#6d28d9",
-    bg: "linear-gradient(135deg,#ede9fe,#dbeafe)",
-    to: "/tools/yield",
-    badge: "সক্রিয়",
-  },
-  {
-    icon: "💧",
-    title: "স্মার্ট সেচ ব্যবস্থাপনা",
-    sub: "সেচ সময়সূচি, পানি ক্যালকুলেটর ও সাশ্রয়ী প্রযুক্তি",
-    cat: "IRRIGATION",
-    catColor: "#0e7490",
-    bg: "linear-gradient(135deg,#ecfeff,#cffafe)",
-    to: "/tools/irrigation",
-    badge: "সক্রিয়",
-  },
-  {
-    icon: "🛰️",
-    title: "স্যাটেলাইট মনিটরিং",
-    sub: "NDVI ম্যাপিং, ফসল স্বাস্থ্য ও মৌসুম তুলনা",
-    cat: "SATELLITE",
-    catColor: "#1d4ed8",
-    bg: "linear-gradient(135deg,#dbeafe,#ede9fe)",
-    to: "/tools/satellite",
-    badge: "সক্রিয়",
-  },
-  {
-    icon: "📅",
-    title: "ফসল ক্যালেন্ডার",
-    sub: "১০টি ফসলের মৌসুম ক্যালেন্ডার, রোগ ও পোকার ঝুঁকি সতর্কতা",
-    cat: "CROP CALENDAR",
-    catColor: "#0891b2",
-    bg: "linear-gradient(135deg,#ecfeff,#cffafe)",
-    to: "/tools/crop-calendar",
-    badge: "নতুন",
-  },
-  {
-    icon: "🧠",
-    title: "স্মার্ট সিদ্ধান্ত",
-    sub: "আবহাওয়া, মূল্য ও মৌসুম মিলিয়ে সেরা ফসল নির্বাচন ও সেচ পরিকল্পনা",
-    cat: "SMART DECISION",
-    catColor: "#7c3aed",
-    bg: "linear-gradient(135deg,#f5f3ff,#ede9fe)",
-    to: "/tools/smart-decision",
-    badge: "নতুন",
-  },
-];
+const INTERNAL_TOOLS = [
+  { icon: "🌦️", title: "আবহাওয়া বুদ্ধিমত্তা", sub: "১৪ শ্রেণির ঝুঁকি, রোগ পূর্বাভাস, ফসল ক্যালেন্ডার ও AI সুপারিশ", cat: "KWI ENGINE", to: "/weather-intelligence", color: "#0369a1", bg: "#e0f2fe" },
+  { icon: "🌿", title: "উদ্ভিদ স্বাস্থ্য বিশেষজ্ঞ", sub: "CABI Plantwise পদ্ধতিতে পেশাদার রোগ নির্ণয়", cat: "PLANT HEALTH", to: "/tools/plant-health", color: "#ca8a04", bg: "#fef9c3" },
+  { icon: "🧪", title: "বালাইনাশক বিশেষজ্ঞ", sub: "মিক্সিং চেক, IRAC/FRAC রোটেশন ও সতর্কতা", cat: "PESTICIDE", to: "/tools/pesticide", color: "#b91c1c", bg: "#fee2e2" },
+  { icon: "🏺", title: "মৃত্তিকা অডিট", sub: "সার ক্যালকুলেটর, pH বিশ্লেষণ ও মাটি নির্ণয়", cat: "SOIL SCIENCE", to: "/tools/soil", color: "#9d174d", bg: "#fce7f3" },
+  { icon: "🌾", title: "শস্য তথ্যভাণ্ডার", sub: "ফসলের চাষ পদ্ধতি, রোগ প্রতিকার ও পরিচর্যা", cat: "CROP LIBRARY", to: "/tools/crop-library", color: "#166534", bg: "#dcfce7" },
+  { icon: "📈", title: "ফলন পূর্বাভাস", sub: "ফলন অনুমান, আয় হিসাব ও মৌসুম ক্যালেন্ডার", cat: "YIELD FORECAST", to: "/tools/yield", color: "#6d28d9", bg: "#ede9fe" },
+  { icon: "💧", title: "স্মার্ট সেচ ব্যবস্থাপনা", sub: "সেচ সময়সূচি, পানি ক্যালকুলেটর ও পানি সাশ্রয়", cat: "IRRIGATION", to: "/tools/irrigation", color: "#0e7490", bg: "#cffafe" },
+  { icon: "🛰️", title: "স্যাটেলাইট মনিটরিং", sub: "NDVI ম্যাপিং, ফসল স্বাস্থ্য ও মৌসুম তুলনা", cat: "SATELLITE", to: "/tools/satellite", color: "#1d4ed8", bg: "#dbeafe" },
+  { icon: "📅", title: "ফসল ক্যালেন্ডার", sub: "১০টি প্রধান ফসলের মৌসুম, রোগ ও পোকার ঝুঁকি", cat: "CROP CALENDAR", to: "/tools/crop-calendar", color: "#0891b2", bg: "#cffafe" },
+  { icon: "🧠", title: "স্মার্ট সিদ্ধান্ত", sub: "আবহাওয়া, বাজার ও মৌসুম মিলিয়ে ফসল নির্বাচন", cat: "SMART DECISION", to: "/tools/smart-decision", color: "#7c3aed", bg: "#ede9fe" }
+] as const;
 
-const ECOSYSTEM = [
-  {
-    url: "https://cabi.krishiai.live/",
-    icon: "🌿",
-    title: "CABI Plant Analyzer",
-    badge: "সংযুক্ত",
-    badgeColor: "#16a34a",
-    desc: "এখনই ব্যবহার করুন →",
-  },
-  {
-    url: "https://soil.krishiai.live/",
-    icon: "🏺",
-    title: "Soil Expert",
-    badge: "শীঘ্রই",
-    badgeColor: "#9ca3af",
-    desc: "শীঘ্রই চালু হবে",
-  },
-  {
-    url: "https://satellite.krishiai.live/",
-    icon: "🛰️",
-    title: "Satellite Monitor",
-    badge: "শীঘ্রই",
-    badgeColor: "#9ca3af",
-    desc: "শীঘ্রই চালু হবে",
-  },
-  {
-    url: "https://market.krishiai.live/",
-    icon: "💰",
-    title: "Market Prices",
-    badge: "শীঘ্রই",
-    badgeColor: "#9ca3af",
-    desc: "শীঘ্রই চালু হবে",
-  },
-  {
-    url: "https://weather.krishiai.live/",
-    icon: "🌤️",
-    title: "Weather Advisory",
-    badge: "শীঘ্রই",
-    badgeColor: "#9ca3af",
-    desc: "শীঘ্রই চালু হবে",
-  },
-];
+const CATEGORY_LABELS: Record<LiveAppCategory | "all", string> = {
+  all: "সব অ্যাপ",
+  core: "মূল কৃষি প্ল্যাটফর্ম",
+  field: "মাঠ ও নিবন্ধন",
+  learning: "শিক্ষা ও রেফারেন্স",
+  research: "গবেষণা ও অন্যান্য",
+  alternate: "বিকল্প / পূর্ববর্তী সংস্করণ"
+};
+
+function AppPreview({ src, title, icon }: { src: string | null; title: string; icon: string }) {
+  const [failed, setFailed] = useState(!src);
+  return (
+    <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-emerald-50 via-green-100 to-teal-100 dark:from-emerald-950 dark:via-green-950 dark:to-teal-950">
+      {!failed && src ? (
+        <img src={src} alt={title + " preview"} loading="lazy" className="h-full w-full object-cover" onError={() => setFailed(true)} />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/70 bg-white/75 text-4xl shadow-sm dark:border-white/10 dark:bg-gray-900/60">{icon}</div>
+        </div>
+      )}
+      <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/45 to-transparent" />
+      <span className="absolute bottom-2 left-3 text-[10px] font-bold tracking-widest text-white drop-shadow">APP PREVIEW</span>
+    </div>
+  );
+}
 
 export default function ToolsPage() {
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<LiveAppCategory | "all">("all");
+  const filteredApps = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase();
+    return LIVE_APPS.filter((app) => {
+      const matchesCategory = category === "all" || app.category === category;
+      const haystack = (app.title + " " + app.description + " " + app.id).toLocaleLowerCase();
+      return matchesCategory && (!q || haystack.includes(q));
+    });
+  }, [query, category]);
+
   return (
-    <div className="bg-white dark:bg-gray-900 min-h-screen">
-      {/* Header */}
-      <div
-        className="relative px-4 pt-5 pb-7"
-        style={{
-          background: "linear-gradient(135deg,#1b4332,#2d6a4f)",
-        }}
-      >
-        <div className="absolute -bottom-px left-0 right-0 h-5 bg-white rounded-t-[20px]" />
-        <div className="text-[11px] text-white/50 tracking-widest font-bold mb-2">
-          KRISHI AI
+    <div className="min-h-screen bg-gray-50 pb-8 dark:bg-gray-950">
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#123d2d] via-[#1b6a49] to-[#0e7490] px-4 pb-7 pt-6 text-white">
+        <div className="pointer-events-none absolute -right-8 -top-10 text-[150px] opacity-[0.08]">🌾</div>
+        <p className="mb-2 text-[10px] font-bold tracking-[0.22em] text-white/65">KRISHIAI · DIGITAL AGRICULTURE</p>
+        <h1 className="mb-2 text-2xl font-extrabold">কৃষি টুলস ও লাইভ অ্যাপ</h1>
+        <p className="max-w-xl text-xs leading-relaxed text-white/75">এক জায়গা থেকে KrishiAI-এর নিজস্ব টুল, মাঠপর্যায়ের অ্যাপ, শেখার উপকরণ ও অন্যান্য প্রকাশিত প্রকল্প খুলুন।</p>
+        <div className="mt-4 flex flex-wrap gap-2 text-[10px] font-semibold">
+          <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5">📱 মোবাইল-প্রথম</span>
+          <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5">🌐 {LIVE_APPS.length}টি প্রকাশিত অ্যাপ</span>
+          <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5">🆓 Free-first</span>
         </div>
-        <h1 className="text-[22px] font-bold text-white mb-1">কৃষি টুলস</h1>
-        <p className="text-xs text-white/70">
-          AI-চালিত স্মার্ট কৃষি সরঞ্জাম — রোগ নির্ণয় থেকে ফলন পূর্বাভাস পর্যন্ত
-        </p>
-      </div>
+      </section>
 
-      <div className="px-4 pt-5 pb-24">
-        {/* Tool cards */}
-        <div className="grid grid-cols-1 gap-3 mb-7">
-          {TOOLS.map((t, i) => {
-            const isDisabled = t.badge === "শীঘ্রই";
-            return (
-              <Link
-                key={i}
-                href={isDisabled ? "#" : t.to}
-                className="flex items-center gap-3.5 p-[18px] rounded-2xl transition-all duration-200 no-underline"
-                style={{
-                  background: t.bg,
-                  cursor: isDisabled ? "default" : "pointer",
-                  opacity: isDisabled ? 0.7 : 1,
-                  boxShadow: "0 2px 12px rgba(0,0,0,.06)",
-                }}
-                onClick={(e) => isDisabled && e.preventDefault()}
-              >
-                <div
-                  className="w-14 h-14 rounded-full flex items-center justify-center text-[26px] shrink-0"
-                  style={{
-                    background: "rgba(255,255,255,.7)",
-                    boxShadow: "0 2px 8px rgba(0,0,0,.08)",
-                  }}
-                >
-                  {t.icon}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div
-                    className="text-[10px] font-bold tracking-wider uppercase mb-[3px]"
-                    style={{ color: t.catColor }}
-                  >
-                    {t.cat}
-                  </div>
-                  <div className="text-[15px] font-bold text-gray-900 dark:text-gray-100 mb-[2px]">
-                    {t.title}
-                  </div>
-                  <div className="text-[11px] text-gray-500 dark:text-gray-400 dark:text-gray-500">{t.sub}</div>
-                </div>
-                <div className="flex flex-col items-end gap-1.5 shrink-0">
-                  <span
-                    className="text-[10px] font-bold px-2 py-[3px] rounded-full whitespace-nowrap"
-                    style={{
-                      background:
-                        t.badge === "শীঘ্রই" ? "#e5e7eb" : t.badge === "নতুন" ? "rgba(124,58,237,.12)" : "rgba(27,138,62,.12)",
-                      color:
-                        t.badge === "শীঘ্রই" ? "#9ca3af" : t.badge === "নতুন" ? "#7c3aed" : "#1b8a3e",
-                    }}
-                  >
-                    {t.badge}
-                  </span>
-                  {!isDisabled && (
-                    <span className="text-lg" style={{ color: t.catColor }}>
-                      →
-                    </span>
-                  )}
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* Ecosystem apps */}
-        <div className="border-t border-gray-200 dark:border-gray-700 pt-5">
-          <div className="text-[11px] font-bold text-gray-400 dark:text-gray-500 tracking-wider uppercase mb-3.5">
-            🔗 ইকোসিস্টেম অ্যাপস
+      <div className="space-y-7 px-4 pt-5">
+        <section>
+          <div className="mb-3 flex items-end justify-between gap-3">
+            <div>
+              <h2 className="text-base font-extrabold text-gray-900 dark:text-gray-100">এই প্ল্যাটফর্মের অন্তর্নির্মিত টুল</h2>
+              <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">KrishiAI-এর ভেতরে সরাসরি ব্যবহার করুন</p>
+            </div>
+            <span className="rounded-full bg-green-100 px-2.5 py-1 text-[10px] font-bold text-green-800 dark:bg-green-900/40 dark:text-green-300">১০টি টুল</span>
           </div>
-          <div className="flex flex-col gap-2.5">
-            {ECOSYSTEM.map((a, i) => (
-              <a
-                key={i}
-                href={a.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-3 p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white hover:bg-green-50/30 transition-colors no-underline"
-              >
-                <div className="text-2xl">{a.icon}</div>
-                <div className="flex-1">
-                  <div className="text-sm font-bold text-gray-900 dark:text-gray-100">
-                    {a.title}
-                  </div>
-                  <div className="text-[11px] text-gray-500 dark:text-gray-400 dark:text-gray-500">{a.desc}</div>
-                </div>
-                <span
-                  className="text-[10px] font-bold px-2 py-1 rounded-full"
-                  style={{
-                    background:
-                      a.badgeColor === "#9ca3af" ? "#e5e7eb" : "rgba(27,138,62,.12)",
-                    color: a.badgeColor,
-                  }}
-                >
-                  {a.badge}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {INTERNAL_TOOLS.map((tool) => (
+              <Link key={tool.to} href={tool.to} className="group flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3.5 no-underline shadow-sm transition hover:-translate-y-0.5 hover:border-green-300 hover:shadow-md dark:border-gray-800 dark:bg-gray-900">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-2xl" style={{ background: tool.bg }}>{tool.icon}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[9px] font-bold tracking-widest" style={{ color: tool.color }}>{tool.cat}</span>
+                  <span className="mt-0.5 block text-sm font-bold text-gray-900 dark:text-gray-100">{tool.title}</span>
+                  <span className="mt-0.5 block text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">{tool.sub}</span>
                 </span>
-              </a>
+                <span className="text-lg text-green-600 transition group-hover:translate-x-1">›</span>
+              </Link>
             ))}
           </div>
-          <div className="text-[10px] text-gray-400 dark:text-gray-500 text-center mt-3.5 leading-relaxed">
-            কৃষি AI ইকোসিস্টেমের সকল অ্যাপ একসাথে কাজ করে কৃষকদের জন্য সম্পূর্ণ
-            ডিজিটাল সমাধান তৈরি করে।
+        </section>
+
+        <section>
+          <div className="mb-3">
+            <h2 className="text-base font-extrabold text-gray-900 dark:text-gray-100">আমাদের সব লাইভ অ্যাপ</h2>
+            <p className="mt-1 text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">প্রতিটি কার্ডে অ্যাপের নিজস্ব social preview বা brand icon দেখানো হয়েছে। কোনো preview অনুপস্থিত বা লোড না হলে পরিচিতিমূলক আইকন দেখাবে।</p>
           </div>
-        </div>
+          <label htmlFor="app-search" className="mb-2 block text-[11px] font-semibold text-gray-700 dark:text-gray-300">অ্যাপ খুঁজুন</label>
+          <input id="app-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="নাম, কাজ বা প্রকল্প লিখুন…" className="mb-3 w-full rounded-xl border border-gray-200 bg-white px-3.5 py-3 text-sm text-gray-900 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100" />
+          <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
+            {(Object.keys(CATEGORY_LABELS) as (LiveAppCategory | "all")[]).map((key) => (
+              <button key={key} type="button" onClick={() => setCategory(key)} className={"shrink-0 rounded-full border px-3 py-2 text-[10px] font-bold transition " + (category === key ? "border-green-700 bg-green-700 text-white" : "border-gray-200 bg-white text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300")}>
+                {CATEGORY_LABELS[key]}
+              </button>
+            ))}
+          </div>
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400">{filteredApps.length}টি অ্যাপ দেখানো হচ্ছে</span>
+            <a href="https://moniruzjaman.github.io/portfolio/" target="_blank" rel="noopener noreferrer" className="text-[10px] font-bold text-green-700 no-underline hover:underline dark:text-green-400">পূর্ণ পোর্টফোলিও ↗</a>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {filteredApps.map((app) => (
+              <article key={app.id} className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-gray-800 dark:bg-gray-900">
+                <a href={app.url} target="_blank" rel="noopener noreferrer" className="block no-underline">
+                  <AppPreview src={app.image} title={app.title} icon={app.icon} />
+                  <div className="p-3.5">
+                    <div className="mb-1 flex items-start justify-between gap-2">
+                      <h3 className="text-sm font-extrabold leading-snug text-gray-900 dark:text-gray-100">{app.title}</h3>
+                      <span className="shrink-0 rounded-full bg-green-100 px-2 py-1 text-[9px] font-bold text-green-800 dark:bg-green-900/40 dark:text-green-300">LIVE</span>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-gray-600 dark:text-gray-400">{app.description}</p>
+                    {app.isAlternate && <p className="mt-2 text-[9px] font-semibold text-amber-700 dark:text-amber-400">বিকল্প / পূর্ববর্তী সংস্করণ</p>}
+                  </div>
+                </a>
+                <div className="flex items-center justify-between border-t border-gray-100 px-3.5 py-2.5 dark:border-gray-800">
+                  <span className="text-[9px] font-medium text-gray-400">{CATEGORY_LABELS[app.category]}</span>
+                  <a href={app.repoUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] font-bold text-gray-600 no-underline hover:text-green-700 hover:underline dark:text-gray-300 dark:hover:text-green-400">GitHub ↗</a>
+                </div>
+              </article>
+            ))}
+          </div>
+          {filteredApps.length === 0 && <p className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">কোনো অ্যাপ পাওয়া যায়নি। অন্য শব্দ দিয়ে খুঁজুন।</p>}
+        </section>
+        <p className="pb-5 text-center text-[10px] leading-relaxed text-gray-400">অ্যাপ তালিকার উৎস: Portfolio repository-এর generated deployment registry; এতে live deployment ও প্রকাশিত GitHub Pages entry অন্তর্ভুক্ত।</p>
       </div>
     </div>
   );
