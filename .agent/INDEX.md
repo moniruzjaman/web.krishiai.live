@@ -1,6 +1,6 @@
 # .agent Unified Hub — Complete Index
 
-Welcome to the centralized documentation and orchestration hub for **KrishiAI PWA**.
+Welcome to the centralized documentation and orchestration hub for **কৃষি প্রজ্ঞা PWA**.
 
 ## 📍 Navigation
 
