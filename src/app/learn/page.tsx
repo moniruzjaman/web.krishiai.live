@@ -264,7 +264,7 @@ export default function LearnPage() {
       >
         <div className="absolute -bottom-px left-0 right-0 h-5 bg-white dark:bg-gray-900 rounded-t-[20px]" />
         <div className="text-[11px] text-white/50 tracking-widest font-bold mb-2">
-          কৃষি প্রজ্ঞা
+          Agri Wisdom
         </div>
         <h1 className="text-[22px] font-bold text-white mb-1">
           📚 শিক্ষা কেন্দ্র
