@@ -25,6 +25,7 @@ const PRE_CACHE_URLS = [
   '/tools',
   '/learn',
   '/profile',
+  '/about',
 ];
 
 // Install event — pre-cache shell assets
