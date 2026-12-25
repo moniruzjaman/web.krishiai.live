@@ -48,7 +48,7 @@ export const metadata: Metadata = {
   },
   metadataBase: new URL("https://web.krishiai.live"),
   openGraph: {
-    title: "কৃষি প্রজ্ঞা – কৃষি প্রজ্ঞা প্ল্যাটফর্ম",
+    title: "কৃষি প্রজ্ঞা — শিখি, শিখাই, এগিয়ে যাই",
     description: "শিখি, শিখাই, এগিয়ে যাই — জ্ঞানভিত্তিক কৃষির সহযাত্রী।",
     type: "website",
     url: "/",
@@ -64,8 +64,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "কৃষি প্রজ্ঞা – কৃষি প্রজ্ঞা প্ল্যাটফর্ম",
-    description: "চাষাবাদের জন্য স্মার্ট ও নির্ভরযোগ্য",
+    title: "কৃষি প্রজ্ঞা — শিখি, শিখাই, এগিয়ে যাই",
+    description: "শিখি, শিখাই, এগিয়ে যাই — জ্ঞানভিত্তিক কৃষির সহযাত্রী।",
     images: ["/og-image.jpeg"],
   },
 };
