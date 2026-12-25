@@ -1,5 +1,5 @@
 /**
- * KrishiAI — Bangladesh Agriculture AI Platform
+ * কৃষি প্রজ্ঞা — Smart Agricultural Knowledge & Advisory
  * Ecosystem apps: soil-media-portal, plantation, agrichem-guide, producer-register, gap-brinjal, pesticideact2018
  *
  * Complete home page with enhanced sections:
@@ -179,7 +179,7 @@ const TOOLS: Tool[] = [
   },
 ];
 
-// ── Ecosystem apps (external KrishiAI products) ─────────────────────────────
+// ── Ecosystem apps (connected agriculture products) ─────────────────────────────
 interface EcosystemApp {
   icon: string;
   title: { bn: string; en: string };
@@ -229,7 +229,7 @@ const ECOSYSTEM_APPS: EcosystemApp[] = [
   },
   {
     icon: "🫒",
-    title: { bn: "জাপান ব্রিনজাল কৃষি AI", en: "GAP Brinjal Krishi AI" },
+    title: { bn: "জাপান ব্রিনজাল · কৃষি প্রজ্ঞা", en: "GAP Brinjal · Krishi Proggya" },
     cat: "GAP CERTIFICATION",
     catColor: "#6d28d9",
     bg: "#f5f3ff",
@@ -487,11 +487,11 @@ export default function HomePage() {
             <p className="text-[13px] text-gray-700 dark:text-gray-300 leading-relaxed mb-3">
               {lang === "en" ? (
                 <>
-                  &ldquo;Using Krishi AI, I quickly identified disease in my rice crop and took timely action. By checking weather forecasts and market prices, I sold my crop at the right time and the yield was much better than before.&rdquo;
+                  &ldquo;Using Krishi Proggya, I quickly identified disease in my rice crop and took timely action. By checking weather forecasts and market prices, I sold my crop at the right time and the yield was much better than before.&rdquo;
                 </>
               ) : (
                 <>
-                  &ldquo;কৃষি AI ব্যবহার করে আমার ধান ফসলের রোগ দ্রুত সনাক্ত করতে
+                  &ldquo;কৃষি প্রজ্ঞা ব্যবহার করে আমার ধান ফসলের রোগ দ্রুত সনাক্ত করতে
                   পেরেছি এবং সঠিক সময়ে ব্যবস্থা নিতে পেরেছি। আবহাওয়া পূর্বাভাস ও বাজার মূল্য
                   দেখে সঠিক সময়ে ফসল বিক্রি করতে পেরে ফলন আগের চেয়ে অনেক ভালো।&rdquo;
                 </>
@@ -607,7 +607,7 @@ export default function HomePage() {
             ))}
           </div>
 
-          {/* ═══ ECOSYSTEM APPS (external KrishiAI products) ═══════════════════ */}
+          {/* ═══ ECOSYSTEM APPS (connected agriculture products) ═══════════════════ */}
           <div className="mt-8">
             <div className="inline-flex items-center gap-2 bg-purple-50 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-700 rounded-full px-3 py-1 mb-4">
               <span className="w-2 h-2 bg-purple-500 rounded-full" />
@@ -618,7 +618,7 @@ export default function HomePage() {
 
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-4 max-w-md">
               {t(
-                "কৃষি AI-র সাথে সংযুক্ত অন্যান্য প্রযুক্তি প্ল্যাটফর্ম — মাটি, প্লানটেশন, রাসায়নিক ও আইনি সেবা।",
+                "কৃষি প্রজ্ঞার সাথে সংযুক্ত অন্যান্য প্রযুক্তি প্ল্যাটফর্ম — মাটি, প্লানটেশন, রাসায়নিক ও আইনি সেবা।",
                 "Connected technology platforms — soil, plantation, chemicals & legal services.",
                 lang
               )}
