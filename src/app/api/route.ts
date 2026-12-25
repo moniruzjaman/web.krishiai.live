@@ -1,5 +1,5 @@
 /**
- * /api — কৃষি প্রজ্ঞা Health Check & Info API
+ * /api — Agri Wisdom Health Check & Info API
  *
  * Returns system status, available endpoints, and feature flags.
  */
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    service: "কৃষি প্রজ্ঞা API",
+    service: "Agri Wisdom API",
     version: APP_VERSION,
     description: "বাংলাদেশের কৃষকদের জন্য AI-চালিত কৃষি প্ল্যাটফর্ম",
      endpoints: {
