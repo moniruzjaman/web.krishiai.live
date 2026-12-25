@@ -1,5 +1,5 @@
 /**
- * KrishiAI — Service Worker for PWA Offline Support
+ * কৃষি প্রজ্ঞা — Service Worker for PWA Offline Support
  *
  * Strategy: Cache-first for static assets, Network-first for API calls
  *
@@ -8,7 +8,7 @@
  * build's assets. Keep it in sync with package.json `version`.
  */
 
-const SW_VERSION = '4.1.0';
+const SW_VERSION = '4.1.1';
 const STATIC_CACHE = `krishi-static-v${SW_VERSION}`;
 const DYNAMIC_CACHE = `krishi-dynamic-v${SW_VERSION}`;
 /** Upper bound on dynamic cache entries so storage cannot grow unbounded. */
@@ -18,6 +18,7 @@ const MAX_DYNAMIC_ENTRIES = 80;
 const PRE_CACHE_URLS = [
   '/',
   '/manifest.json',
+  '/brand-logo.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/apple-touch-icon.png',
@@ -104,7 +105,7 @@ self.addEventListener('fetch', (event) => {
 // ── Push Notifications ──────────────────────────────────────────────────────
 
 self.addEventListener('push', (event) => {
-  let data = { title: 'কৃষি AI', body: 'নতুন আপডেট আছে', url: '/' };
+  let data = { title: 'কৃষি প্রজ্ঞা', body: 'নতুন আপডেট আছে', url: '/' };
   try {
     if (event.data) data = { ...data, ...event.data.json() };
   } catch {
