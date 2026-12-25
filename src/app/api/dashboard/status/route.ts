@@ -104,7 +104,7 @@ export async function GET(request: NextRequest) {
       // today?" without digging through logs.
       vision: {
         ladder: describeVisionLadder(),
-        budgets: getBudgetSnapshot(),
+        budgets: await getBudgetSnapshot(),
       },
       // Free-only policy: a non-empty `blocked` list means an env override is
       // pointing at a paid model, which the app refuses to call.

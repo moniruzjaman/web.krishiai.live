@@ -335,13 +335,13 @@ export async function callAI(
       const model = PROVIDER_MODEL[budgetKey]
       if (!guardModel(budgetKey, model, `${options.feature} via ${key}`)) continue
 
-      const globalDecision = claimBudget('global', freeBudgetFor('global'))
+      const globalDecision = await claimBudget('global', freeBudgetFor('global'))
       if (!globalDecision.allowed) {
         console.warn('[ai] Global free-call ceiling reached for today')
         break
       }
 
-      const decision = claimBudget(budgetKey, freeBudgetFor(budgetKey))
+      const decision = await claimBudget(budgetKey, freeBudgetFor(budgetKey))
       if (!decision.allowed) {
         console.warn('[ai] Skipping', key, '— free budget', decision.reason)
         continue
@@ -350,7 +350,7 @@ export async function callAI(
 
     const result = await PROVIDER_IMPLS[key](messages, options)
     if (budgetKey) {
-      noteBudgetOutcome(budgetKey, { status: result ? 'ok' : 'error' })
+      await noteBudgetOutcome(budgetKey, { status: result ? 'ok' : 'error' })
     }
     if (result) {
       // Log successful usage — best effort, errors are reported by logUsage itself.

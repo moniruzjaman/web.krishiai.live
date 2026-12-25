@@ -110,9 +110,9 @@ describe("getVisionLadder", () => {
 
 describe("createVisionSession", () => {
   beforeEach(resetBudgets);
-  afterEach(() => {
+  afterEach(async () => {
     vi.unstubAllEnvs();
-    resetBudgets();
+    await resetBudgets();
   });
 
   it("skips rungs whose API key is missing", async () => {
@@ -146,8 +146,8 @@ describe("createVisionSession", () => {
   });
 
   it("skips a rung whose free quota is already spent", async () => {
-    claimBudget("spent", { requestsPerMinute: 1, requestsPerDay: 1 });
-    claimBudget("spent", { requestsPerMinute: 1, requestsPerDay: 1 });
+    await claimBudget("spent", { requestsPerMinute: 1, requestsPerDay: 1 });
+    await claimBudget("spent", { requestsPerMinute: 1, requestsPerDay: 1 });
 
     const session = createVisionSession({
       ...request,

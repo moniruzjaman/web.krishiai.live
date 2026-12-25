@@ -757,7 +757,7 @@ export function createVisionSession(request: VisionRequest): VisionSession {
           continue;
         }
 
-        const decision = claimBudget(tier.budgetKey, tier.budget);
+        const decision = await claimBudget(tier.budgetKey, tier.budget);
         if (!decision.allowed) {
           attempts.push({
             ...baseReport(tier),
@@ -770,8 +770,11 @@ export function createVisionSession(request: VisionRequest): VisionSession {
 
         // Our own global ceiling, independent of any provider: bounds total
         // provider calls per UTC day across every feature (see FREE_BUDGETS.global).
-        const global = claimBudget("global", FREE_BUDGETS.global);
+        const global = await claimBudget("global", FREE_BUDGETS.global);
         if (!global.allowed) {
+          // The per-provider slot above was reserved but we won't call the
+          // provider, so give it back before giving up on the ladder.
+          await refundBudget(tier.budgetKey);
           attempts.push({ ...baseReport(tier), ok: false, skipped: "rpd", latencyMs: 0, message: "global daily cap" });
           return null;
         }
@@ -783,7 +786,7 @@ export function createVisionSession(request: VisionRequest): VisionSession {
           const latencyMs = Date.now() - startedAt;
 
           if (!text) {
-            noteBudgetOutcome(tier.budgetKey, { status: "error" });
+            await noteBudgetOutcome(tier.budgetKey, { status: "error" });
             attempts.push({
               ...baseReport(tier),
               ok: false,
@@ -794,7 +797,7 @@ export function createVisionSession(request: VisionRequest): VisionSession {
             continue;
           }
 
-          noteBudgetOutcome(tier.budgetKey, { status: "ok" });
+          await noteBudgetOutcome(tier.budgetKey, { status: "ok" });
           attempts.push({ ...baseReport(tier), ok: true, latencyMs });
 
           return {
@@ -816,10 +819,11 @@ export function createVisionSession(request: VisionRequest): VisionSession {
               : new VisionProviderError("error", error instanceof Error ? error.message : String(error));
 
           if (failure.kind === "no_key") {
-            // Never reached the provider — give the reservation back.
-            refundBudget(tier.budgetKey);
+            // Never reached the provider — give both reservations back.
+            await refundBudget(tier.budgetKey);
+            await refundBudget("global");
           } else {
-            noteBudgetOutcome(tier.budgetKey, {
+            await noteBudgetOutcome(tier.budgetKey, {
               status:
                 failure.kind === "quota_exhausted"
                   ? "quota_exhausted"
