@@ -1,4 +1,4 @@
-# কৃষি প্রজ্ঞা — জ্ঞানভিত্তিক কৃষি সহায়তা প্ল্যাটফর্ম
+# Agri Wisdom — Agricultural Knowledge & Advisory Platform
 
 চাষাবাদের জন্য স্মার্ট ও নির্ভরযোগ্য। বাংলাদেশের কৃষকদের জন্য AI-চালিত স্মার্ট কৃষি প্ল্যাটফর্ম — ফসলের রোগ নির্ণয়, আবহাওয়া পরামর্শ, বাজার মূল্য, মাটি বিশ্লেষণ ও ফসল তথ্যভাণ্ডার সবকিছু বিনামূল্যে।
 
@@ -196,8 +196,8 @@ npm run lint           # eslint
 
 | ওয়ার্কফ্লো | ফাইল | যাচাই |
 | ----------- | ---- | ----- |
-| কৃষি প্রজ্ঞা — Validate | `.github/workflows/validate.yml` | `npm ci` → `typecheck` → `lint` → `test` → `test:news` → `build` |
-| কৃষি প্রজ্ঞা — Branding Check | `.github/workflows/branding-check.yml` | ব্র্যান্ডিং ফাইল, মেটা ট্যাগ, ম্যানিফেস্ট, build |
+| Agri Wisdom — Validate | `.github/workflows/validate.yml` | `npm ci` → `typecheck` → `lint` → `test` → `test:news` → `build` |
+| Agri Wisdom — Branding Check | `.github/workflows/branding-check.yml` | ব্র্যান্ডিং ফাইল, মেটা ট্যাগ, ম্যানিফেস্ট, build |
 
 ট্রিগার ব্রাঞ্চ: `main`, `production`, `production-v2`, `v3.0.0`, `v4.0`
 
