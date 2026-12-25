@@ -44,7 +44,7 @@ export default function TopNavbar() {
       try {
         await navigator.share({
           title: "কৃষি প্রজ্ঞা",
-          text: "বাংলাদেশের কৃষকদের জন্য AI-চালিত কৃষি পরামর্শ সেবা",
+          text: "বাংলাদেশের কৃষকদের জন্য বাংলা-প্রথম কৃষি জ্ঞান ও ব্যবহারিক পরামর্শ সেবা",
           url: window.location.href,
         });
       } catch {
