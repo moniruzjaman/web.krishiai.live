@@ -44,7 +44,7 @@ export default function AboutPage() {
         <section className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
           <h2 className="text-base font-extrabold text-gray-900 dark:text-gray-100">{en ? "Purpose" : "উদ্দেশ্য"}</h2>
           <p className="mt-2 text-xs leading-relaxed text-gray-600 dark:text-gray-300">
-            {en ? "Krishi Progga helps farmers, learners and agricultural extension professionals find useful crop, weather, soil, market and learning resources in one accessible place. It is designed to make information easier to discover, understand and act on." : "কৃষক, শিক্ষার্থী ও কৃষি সম্প্রসারণকর্মীদের জন্য ফসল, আবহাওয়া, মাটি, বাজার এবং শেখার উপকরণ এক জায়গায় সহজে খুঁজে পাওয়া, বোঝা ও কাজে লাগানোর সুযোগ তৈরি করাই কৃষি প্রজ্ঞার লক্ষ্য।"}
+            {en ? "Krishi Progga helps farmers, learners and agricultural extension professionals find useful crop, weather, soil, market and learning resources in one accessible place. It is designed to make information easier to discover, understand and act on." : "কৃষক, শিক্ষার্থী ও কৃষি সম্প্রসারণকর্মীদের জন্য ফসল, আবহাওয়া, মাটি, বাজার এবং শেখার উপকরণ এক জায়গায় সহজে খুঁজে পাওয়া, বোঝা ও কাজে লাগানোর সুযোগ তৈরি করাই কৃষি প্রজ্ঞার লক্ষ্য।"}
           </p>
         </section>
 
