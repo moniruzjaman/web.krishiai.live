@@ -43,7 +43,7 @@ export default function TopNavbar() {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: "কৃষি AI",
+          title: "কৃষি প্রজ্ঞা",
           text: "বাংলাদেশের কৃষকদের জন্য AI-চালিত কৃষি পরামর্শ সেবা",
           url: window.location.href,
         });
@@ -137,7 +137,7 @@ export default function TopNavbar() {
         }`}
       >
         <div className="flex justify-between items-center mb-6">
-          <span className="text-lg font-bold text-[#1b8a3e]">কৃষি AI</span>
+          <span className="text-lg font-bold text-[#1b8a3e]">কৃষি প্রজ্ঞা</span>
           <button
             onClick={() => setSidebarOpen(false)}
             className="bg-none border-none text-xl cursor-pointer text-gray-700 dark:text-gray-300"
@@ -185,7 +185,7 @@ export default function TopNavbar() {
 
         {/* Logo */}
         <div className="w-[30px] h-[30px] rounded-full flex items-center justify-center shrink-0 overflow-hidden">
-          <img src="/logo.jpeg" alt="KrishiAI Logo" width="30" height="30" className="w-full h-full object-cover rounded-full" />
+          <img src="/logo.jpeg" alt="কৃষি প্রজ্ঞা Logo" width="30" height="30" className="w-full h-full object-cover rounded-full" />
         </div>
 
         {/* Spacer */}
@@ -265,7 +265,7 @@ export default function TopNavbar() {
 
         {/* Avatar */}
         <div className="w-[34px] h-[34px] rounded-full shrink-0 relative cursor-pointer overflow-hidden">
-          <img src="/logo.jpeg" alt="KrishiAI" width="34" height="34" className="w-full h-full object-cover rounded-full" />
+          <img src="/logo.jpeg" alt="কৃষি প্রজ্ঞা" width="34" height="34" className="w-full h-full object-cover rounded-full" />
         </div>
       </header>
     </>
