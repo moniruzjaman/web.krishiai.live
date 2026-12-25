@@ -89,6 +89,7 @@ export default function AboutPage() {
           </div>
           <div className="mt-4 flex flex-wrap gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
             <a href="https://github.com/moniruzjaman" target="_blank" rel="noopener noreferrer" className="rounded-full border border-gray-200 px-3 py-1.5 text-[10px] font-semibold text-gray-600 no-underline dark:border-gray-700 dark:text-gray-300">GitHub</a>
+            <a href="https://www.facebook.com/moniruzjaman2021" target="_blank" rel="noopener noreferrer" className="rounded-full border border-gray-200 px-3 py-1.5 text-[10px] font-semibold text-gray-600 no-underline dark:border-gray-700 dark:text-gray-300">Facebook</a>
             <a href="https://www.linkedin.com/in/abu-md-moniruzjaman-a55b5034/" target="_blank" rel="noopener noreferrer" className="rounded-full border border-gray-200 px-3 py-1.5 text-[10px] font-semibold text-gray-600 no-underline dark:border-gray-700 dark:text-gray-300">LinkedIn</a>
             <a href="https://www.youtube.com/@AgriWisdomBd" target="_blank" rel="noopener noreferrer" className="rounded-full border border-gray-200 px-3 py-1.5 text-[10px] font-semibold text-gray-600 no-underline dark:border-gray-700 dark:text-gray-300">Agri Wisdom YouTube</a>
           </div>
@@ -99,7 +100,7 @@ export default function AboutPage() {
           <dl className="mt-3 space-y-2 text-[11px]">
             <div className="flex justify-between gap-3"><dt className="text-gray-500">{en ? "Website" : "ওয়েবসাইট"}</dt><dd><a href="https://web.krishiai.live" className="font-semibold text-green-700 dark:text-green-400">web.krishiai.live</a></dd></div>
             <div className="flex justify-between gap-3"><dt className="text-gray-500">{en ? "Source code" : "সোর্স কোড"}</dt><dd><a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-green-700 dark:text-green-400">GitHub repository ↗</a></dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-gray-500">{en ? "Technology" : "প্রযুক্তি"}</dt><dd className="text-right text-gray-700 dark:text-gray-300">Next.js · React · TypeScript · PWA</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-gray-500">{en ? "Technology" : "প্রযুক্তি"}</dt><dd className="text-right text-gray-700 dark:text-gray-300">Next.js · React · TypeScript · Tailwind · Supabase · PWA</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-gray-500">{en ? "Cost approach" : "ব্যবহার নীতি"}</dt><dd className="text-right text-gray-700 dark:text-gray-300">{en ? "Free-first" : "Free-first · বিনামূল্য অগ্রাধিকার"}</dd></div>
           </dl>
           <p className="mt-3 text-[10px] leading-relaxed text-gray-400">{en ? "KrishiAI is an independent digital agriculture project and is not an official government portal or an endorsement by DAE." : "KrishiAI একটি স্বতন্ত্র ডিজিটাল কৃষি প্রকল্প; এটি সরকারি পোর্টাল নয় এবং DAE-এর আনুষ্ঠানিক অনুমোদন বা সমর্থন হিসেবে উপস্থাপিত নয়।"}</p>
