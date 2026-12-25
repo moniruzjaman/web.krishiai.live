@@ -1,7 +1,7 @@
 /**
  * DashboardPage — OpenProvider Orchestration Hub Dashboard
  *
- * Real-time monitoring for the KrishiAI orchestration system:
+ * Real-time monitoring for the কৃষি প্রজ্ঞা orchestration system:
  * - Token usage per AI provider
  * - Database sync status (Supabase)
  * - Deployment history (Vercel)
