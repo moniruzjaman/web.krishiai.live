@@ -46,7 +46,8 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
     title: "কৃষি প্রজ্ঞা",
   },
-  metadataBase: new URL("https://web.krishiai.live"),
+  metadataBase: new URL("https://webkrishiailive.vercel.app"),
+  alternates: { canonical: "/" },
   openGraph: {
     title: "কৃষি প্রজ্ঞা — শিখি, শিখাই, এগিয়ে যাই",
     description: "শিখি, শিখাই, এগিয়ে যাই — জ্ঞানভিত্তিক কৃষির সহযাত্রী।",
