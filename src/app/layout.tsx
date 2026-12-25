@@ -10,6 +10,7 @@ import { LocationProvider } from "@/context/LocationContext";
 import { LanguageProvider } from "@/context/LanguageContext";
 import ClientShell from "@/components/ClientShell";
 import Providers from "@/components/Providers";
+import { Analytics } from "@vercel/analytics/next";
 
 export const metadata: Metadata = {
   title: "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
@@ -111,6 +112,7 @@ export default function RootLayout({
           <ClientShell />
           <Toaster />
         </Providers>
+        <Analytics />
       </body>
     </html>
   );
