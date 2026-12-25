@@ -1,8 +1,8 @@
 {
-  "name": "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
-  "short_name": "KrishiAI",
+  "name": "কৃষি প্রজ্ঞা — স্মার্ট কৃষি জ্ঞান ও পরামর্শ",
+  "short_name": "কৃষি প্রজ্ঞা",
   "id": "/?source=pwa",
-  "description": "বাংলাদেশের কৃষকদের জন্য AI-চালিত স্মার্ট কৃষি সেবা",
+  "description": "শিখি, শিখাই, এগিয়ে যাই। বাংলাদেশের কৃষকদের জন্য বিজ্ঞানভিত্তিক কৃষি জ্ঞান ও ব্যবহারিক পরামর্শ।",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -13,8 +13,8 @@
   "orientation": "portrait-primary",
   "dir": "ltr",
   "lang": "bn",
-  "background_color": "#0b6623",
-  "theme_color": "#0b6623",
+  "background_color": "#000000",
+  "theme_color": "#0B4D2A",
   "categories": [
     "agriculture",
     "education",
@@ -27,24 +27,6 @@
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
-    },
-    {
-      "src": "/icons/icon-192-maskable.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "/icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/icons/icon-512-maskable.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
     }
   ],
   "shortcuts": [
@@ -63,7 +45,7 @@
     {
       "name": "AI চ্যাট",
       "short_name": "চ্যাট",
-      "description": "কৃষি AI সহকারীর সাথে কথা বলুন",
+      "description": "কৃষি প্রজ্ঞা সহকারীর সাথে কথা বলুন",
       "url": "/chat",
       "icons": [
         {
@@ -87,7 +69,7 @@
     {
       "name": "অ্যাপ পরিচিতি",
       "short_name": "পরিচিতি",
-      "description": "KrishiAI, এর লেখক ও প্রকল্পের তথ্য",
+      "description": "কৃষি প্রজ্ঞা, এর লেখক ও প্রকল্পের তথ্য",
       "url": "/about",
       "icons": [
         {
