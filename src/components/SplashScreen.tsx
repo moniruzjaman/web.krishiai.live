@@ -42,7 +42,7 @@ export default function SplashScreen({ onFinish }: { onFinish: () => void }) {
         </div>
         <div className="text-center">
           <h1 className="text-3xl font-bold text-white">কৃষি প্রজ্ঞা</h1>
-          <p className="text-white/70 text-sm mt-1">স্মার্ট কৃষি সহায়ক</p>
+          <p className="text-white/70 text-sm mt-1">শিখি, শিখাই, এগিয়ে যাই</p>
         </div>
       </div>
 
