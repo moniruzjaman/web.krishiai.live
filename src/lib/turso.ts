@@ -1,5 +1,5 @@
 /**
- * Turso (LibSQL) Database Helper for KrishiAI
+ * Turso (LibSQL) Database Helper for Agri Wisdom
  *
  * Edge-native SQLite database:
  *   - Free tier: 9GB storage, 1B reads/month, 25M writes/month

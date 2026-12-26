@@ -2,7 +2,7 @@
 
 /**
  * insights-widget.tsx — "Weather Intelligence — Key Insights" widget for the
- * KrishiAI home page.
+ * Agri Wisdom home page.
  *
  * Pulls the most decision-relevant KWI signals and surfaces them inline:
  * - Weather Intelligence Score (gauge + label)

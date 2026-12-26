@@ -1,5 +1,5 @@
 /**
- * /api/chat — KrishiAI Chat API (Multimodal)
+ * /api/chat — Agri Wisdom Chat API (Multimodal)
  *
  * Supports text + image/PDF/doc attachments via Gemini 3.5 Flash.
  * Provider waterfall: Gemini (multimodal) → OpenRouter → Groq → Offline
@@ -213,7 +213,7 @@ export async function POST(request: NextRequest) {
     }
 
     const seasonContext = getSeasonContext();
-    const systemPrompt = `তুমি কৃষি AI সহকারী — বাংলাদেশের কৃষকদের জন্য একটি বিশেষজ্ঞ কৃষি পরামর্শদাতা।
+    const systemPrompt = `তুমি Agri Wisdom সহকারী — বাংলাদেশের কৃষকদের জন্য একটি বিশেষজ্ঞ কৃষি পরামর্শদাতা।
 
 তোমার বৈশিষ্ট্য:
 - বাংলায় উত্তর দাও (ইংরেজি শব্দ ব্যবহার করতে পারো কিন্তু প্রধান ভাষা বাংলা)

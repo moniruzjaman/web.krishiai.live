@@ -1,5 +1,5 @@
 /**
- * /api/market — KrishiAI Enhanced Market Price API
+ * /api/market — Agri Wisdom Enhanced Market Price API
  *
  * Multi-source price data:
  * 1. CORS proxy to DAM (market.dam.gov.bd) for live prices
@@ -61,7 +61,7 @@ async function fetchDAMLivePrices(): Promise<MarketPrice[] | null> {
       const r = await fetch(damUrl, {
         signal: AbortSignal.timeout(8000),
         headers: {
-          "User-Agent": "KrishiAI/3.0",
+          "User-Agent": "Krishi Progga/3.0",
           Accept: "application/json",
           Origin: "https://web.krishiai.live",
           Referer: "https://web.krishiai.live/",
@@ -89,7 +89,7 @@ async function fetchDAMLivePrices(): Promise<MarketPrice[] | null> {
         const proxyUrl = proxyBuilder(damUrl);
         const r = await fetch(proxyUrl, {
           signal: AbortSignal.timeout(8000),
-          headers: { "User-Agent": "KrishiAI/3.0" },
+          headers: { "User-Agent": "Krishi Progga/3.0" },
         });
         if (r.ok) {
           const text = await r.text();

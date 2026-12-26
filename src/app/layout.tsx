@@ -13,12 +13,13 @@ import Providers from "@/components/Providers";
 import { Analytics } from "@vercel/analytics/next";
 
 export const metadata: Metadata = {
-  title: "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
+  applicationName: "Agri Wisdom",
+  title: "Agri Wisdom — Learn, Teach, Progress",
   description:
-    "বাংলাদেশের কৃষকদের জন্য বাংলা-প্রথম স্মার্ট কৃষি প্ল্যাটফর্ম — ফসল নির্ণয়, আবহাওয়া বুদ্ধিমত্তা, মাটি, বাজার, কৃষি টুল ও শেখার উপকরণ।",
+    "Agri Wisdom বাংলাদেশের কৃষকদের জন্য বাংলা-প্রথম জ্ঞানভিত্তিক কৃষি সহায়ক প্ল্যাটফর্ম — ফসল নির্ণয়, আবহাওয়া, মাটি, বাজার, কৃষি টুল ও শেখার উপকরণ।",
   keywords: [
     "কৃষি",
-    "KrishiAI",
+    "Agri Wisdom",
     "বাংলাদেশ",
     "কৃষক",
     "ফসল",
@@ -44,28 +45,29 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "KrishiAI",
+    title: "Agri Wisdom",
   },
   metadataBase: new URL("https://webkrishiailive.vercel.app"),
+  alternates: { canonical: "/" },
   openGraph: {
-    title: "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
-    description: "চাষাবাদের জন্য স্মার্ট ও নির্ভরযোগ্য",
+    title: "Agri Wisdom — শিখি, শিখাই, এগিয়ে যাই",
+    description: "শিখি, শিখাই, এগিয়ে যাই — জ্ঞানভিত্তিক কৃষির সহযাত্রী।",
     type: "website",
     url: "/",
-    siteName: "KrishiAI",
+    siteName: "Agri Wisdom",
     images: [
       {
         url: "/og-image.jpeg",
         width: 1200,
         height: 630,
-        alt: "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
+        alt: "Agri Wisdom — শিখি, শিখাই, এগিয়ে যাই",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
-    description: "চাষাবাদের জন্য স্মার্ট ও নির্ভরযোগ্য",
+    title: "Agri Wisdom — শিখি, শিখাই, এগিয়ে যাই",
+    description: "শিখি, শিখাই, এগিয়ে যাই — জ্ঞানভিত্তিক কৃষির সহযাত্রী।",
     images: ["/og-image.jpeg"],
   },
 };

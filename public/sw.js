@@ -1,5 +1,5 @@
 /**
- * KrishiAI — Service Worker for PWA Offline Support
+ * Agri Wisdom — Service Worker for PWA Offline Support
  *
  * Strategy: Cache-first for static assets, Network-first for API calls
  *
@@ -104,7 +104,7 @@ self.addEventListener('fetch', (event) => {
 // ── Push Notifications ──────────────────────────────────────────────────────
 
 self.addEventListener('push', (event) => {
-  let data = { title: 'কৃষি AI', body: 'নতুন আপডেট আছে', url: '/' };
+  let data = { title: 'Agri Wisdom', body: 'নতুন আপডেট আছে', url: '/' };
   try {
     if (event.data) data = { ...data, ...event.data.json() };
   } catch {

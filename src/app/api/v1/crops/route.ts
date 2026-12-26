@@ -1,7 +1,7 @@
 /**
  * /api/v1/crops — Shared platform data (durable, versioned)
  *
- * This is the canonical source of crop/category data for ALL KrishiAI
+ * This is the canonical source of crop/category data for ALL Agri Wisdom
  * projects — web.krishiai.live, the Expo mobile app, cabi.krishiai.live,
  * game.krishiai.live. Unlike the legacy /api/crop-database route (which
  * regenerated crops via AI into an in-memory Map that reset on every

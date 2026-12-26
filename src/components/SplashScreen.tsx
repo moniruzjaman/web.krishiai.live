@@ -41,8 +41,8 @@ export default function SplashScreen({ onFinish }: { onFinish: () => void }) {
           <span className="text-5xl">🌾</span>
         </div>
         <div className="text-center">
-          <h1 className="text-3xl font-bold text-white">কৃষি AI</h1>
-          <p className="text-white/70 text-sm mt-1">স্মার্ট কৃষি সহায়ক</p>
+          <h1 className="text-3xl font-bold text-white">Agri Wisdom</h1>
+          <p className="text-white/70 text-sm mt-1">শিখি, শিখাই, এগিয়ে যাই</p>
         </div>
       </div>
 

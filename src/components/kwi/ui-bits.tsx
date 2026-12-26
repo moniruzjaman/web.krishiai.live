@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 /**
  * ui-bits.tsx — Tiny presentational primitives for KWI components.
  *
- * KrishiAI does not ship @radix-ui/react-progress / react-separator.
+ * Agri Wisdom does not ship @radix-ui/react-progress / react-separator.
  * These drop-in replacements avoid adding new dependencies to the PR
  * while keeping the ported KWI views visually identical.
  */

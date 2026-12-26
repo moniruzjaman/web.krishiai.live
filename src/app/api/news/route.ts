@@ -1,5 +1,5 @@
 /**
- * /api/news — KrishiAI News API
+ * /api/news — Agri Wisdom News API
  *
  * Daily agriculture headlines are extracted from renowned Bangladesh
  * newspaper HTML/XML pages (no third-party news APIs). Government
@@ -178,7 +178,7 @@ async function fetchWithTimeout(url: string, ms = 10000): Promise<Response> {
     const r = await fetch(url, {
       signal: ctrl.signal,
       headers: {
-        "User-Agent": "KrishiAI/3.0 (https://krishiai.live)",
+        "User-Agent": "Agri Wisdom/3.0 (https://krishiai.live)",
         Accept: "application/rss+xml, application/xml, text/xml, text/html",
       },
     });

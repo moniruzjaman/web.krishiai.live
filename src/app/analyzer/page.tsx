@@ -1311,11 +1311,11 @@ export default function CABIDiagnosisPage() {
             {diagnosisJson && (
               <button
                 onClick={async () => {
-                  const shareText = `কৃষি AI নির্ণয়: ${diagnosisJson.disease_name_bn} (আত্মবিশ্বাস: ${bn(
+                  const shareText = `Agri Wisdom নির্ণয়: ${diagnosisJson.disease_name_bn} (আত্মবিশ্বাস: ${bn(
                     diagnosisJson.confidence_pct
                   )}%) — web.krishiai.live দিয়ে পরীক্ষা করুন।`;
                   const shared = await shareNative({
-                    title: "কৃষি AI নির্ণয়",
+                    title: "Agri Wisdom নির্ণয়",
                     text: shareText,
                     url: "https://web.krishiai.live",
                   });

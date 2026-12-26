@@ -1,4 +1,4 @@
--- KrishiAI Supabase Schema — Vercel + Supabase Architecture
+-- Agri Wisdom Supabase Schema — Vercel + Supabase Architecture
 -- Free platform with quota tier fallback
 
 -- ── Shared trigger helper ───────────────────────────────────────────────────
@@ -108,7 +108,7 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
 CREATE INDEX IF NOT EXISTS idx_push_subscriptions_region ON push_subscriptions(region);
 
 -- ── Crops (shared, durable — /api/v1/crops platform surface) ──────────────────
--- Generated once (AI-assisted) then persisted, so every KrishiAI project
+-- Generated once (AI-assisted) then persisted, so every Agri Wisdom project
 -- (web, mobile, cabi, game) reads the SAME enhanced data instead of each
 -- regenerating its own copy via a per-instance in-memory cache.
 CREATE TABLE IF NOT EXISTS crop_categories (
@@ -220,7 +220,7 @@ CREATE POLICY "Users can delete own push subscriptions" ON push_subscriptions
   FOR DELETE USING (auth.uid() = user_id);
 
 -- crop_categories / crops: public read (this is the shared /api/v1 platform
--- data other KrishiAI projects consume) — writes are service-role only
+-- data other Agri Wisdom projects consume) — writes are service-role only
 -- (no client-facing INSERT/UPDATE policy, so RLS blocks anon/auth writes by default).
 CREATE POLICY "Anyone can read crop categories" ON crop_categories FOR SELECT USING (true);
 CREATE POLICY "Anyone can read crops" ON crops FOR SELECT USING (true);
@@ -240,7 +240,7 @@ ON CONFLICT (id) DO NOTHING;
 -- Full SRDI-sourced Agro-Ecological Zone dataset: 30 official zones with
 -- geo-coordinates (enables "detect my zone from GPS"), soil type, texture,
 -- topography, pH range, and a 13-nutrient profile per zone. Ported from an
--- earlier prototype (KrishiAI-3.0) into the durable shared platform layer —
+-- earlier prototype (Agri Wisdom-3.0) into the durable shared platform layer —
 -- replaces on-the-fly AI narrative generation with real structured official data.
 CREATE TABLE IF NOT EXISTS aez_zones (
   id INT PRIMARY KEY,

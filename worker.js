@@ -41,7 +41,7 @@ export default {
 
     // Fallback — app is served by Vercel, not this Worker
     return new Response(
-      JSON.stringify({ status: "ok", message: "KrishiAI is served via Vercel." }),
+      JSON.stringify({ status: "ok", message: "Agri Wisdom is served via Vercel." }),
       { status: 200, headers: { "Content-Type": "application/json" } },
     );
   },

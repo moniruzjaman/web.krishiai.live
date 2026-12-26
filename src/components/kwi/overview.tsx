@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
  * overview.tsx — KWI Overview dashboard (adapted from KWI HomeDashboard).
  *
  * Changes vs original KWI version:
- * - Language comes from KrishiAI's LanguageContext (Bangla first).
+ * - Language comes from Agri Wisdom's LanguageContext (Bangla first).
  * - Section navigation is delegated to the parent via onNavigate()
  *   instead of the KWI zustand store.
  * - All numerals render as Bangla digits when lang === "bn".
