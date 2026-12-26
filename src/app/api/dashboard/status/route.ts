@@ -6,7 +6,6 @@
 
 import { NextRequest } from "next/server";
 import { handleOptions, corsNextResponse } from "@/lib/cors";
-import { getOrchestrationStats, getTaskRoutingMap } from "@/lib/openrouter";
 import { requireOperator } from "@/lib/require-auth";
 import { GEMINI_MODEL, GROQ_MODEL, OPENROUTER_CHAT_MODEL } from "@/lib/ai-models";
 import { buildVisionCandidates, describeVisionLadder } from "@/lib/ai/vision";
@@ -60,10 +59,6 @@ export async function GET(request: NextRequest) {
     groq: !!process.env.GROQ_API_KEY,
   }
 
-  // Get orchestration stats (in-memory)
-  const orchestration = getOrchestrationStats()
-  const routingMap = getTaskRoutingMap()
-
   return corsNextResponse(
     {
       ok: true,
@@ -77,27 +72,19 @@ export async function GET(request: NextRequest) {
       providers: {
         gemini: {
           keyConfigured: providerKeys.gemini,
-          health: orchestration.providers.find(p => p.name === 'gemini')?.status || 'healthy',
+          health: providerKeys.gemini ? 'healthy' : 'not_configured',
           model: GEMINI_MODEL,
         },
         openrouter: {
           keyConfigured: providerKeys.openrouter,
-          health: orchestration.providers.find(p => p.name === 'openrouter')?.status || 'healthy',
+          health: providerKeys.openrouter ? 'healthy' : 'not_configured',
           model: OPENROUTER_CHAT_MODEL,
         },
         groq: {
           keyConfigured: providerKeys.groq,
-          health: orchestration.providers.find(p => p.name === 'groq')?.status || 'healthy',
+          health: providerKeys.groq ? 'healthy' : 'not_configured',
           model: GROQ_MODEL,
         },
-      },
-      orchestration: {
-        totalCalls: orchestration.totalCalls,
-        totalTokens: orchestration.totalTokens,
-        healthyProviders: orchestration.healthyProviders,
-        degradedProviders: orchestration.degradedProviders,
-        downProviders: orchestration.downProviders,
-        taskRoutingMap: routingMap,
       },
       // Free-tier vision ladder: order, configuration and the remaining
       // per-provider budget. Answers "why is the analyzer on the weakest model

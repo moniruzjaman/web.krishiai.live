@@ -55,7 +55,7 @@ describe("scoreAgreement", () => {
   });
 });
 
-// ── Ladder orchestration (vision is mocked: no network in tests) ─────────────
+// ── Vision ladder (vision is mocked: no network in tests) ─────────────
 const visionMocks = vi.hoisted(() => ({ next: vi.fn(), sessions: 0 }));
 
 vi.mock("./ai/vision", () => ({

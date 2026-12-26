@@ -36,9 +36,8 @@ export interface AICallOptions {
   feature: string // 'chat' | 'diagnose' | 'soil_analysis' | 'crop_database' | 'news_bulletin'
   userId?: string
   /**
-   * Restrict which providers may be attempted, in order. Lets the orchestrator
-   * (src/lib/openrouter.ts) actually honour its task→provider routing instead
-   * of always running the same fixed waterfall.
+   * Restrict which providers may be attempted, in order. When set, only the
+   * listed providers are tried; otherwise the default waterfall is used.
    */
   providers?: ProviderKey[]
 }
@@ -318,7 +317,7 @@ export async function callAI(
     console.warn('[ai] Quota check failed, allowing request:', e)
   }
 
-  // Honour the caller's routing (orchestrator) but never attempt an unknown key.
+  // Honour the caller's routing but never attempt an unknown key.
   const requested = options.providers?.filter((key) => key in PROVIDER_IMPLS)
   const chain = requested && requested.length > 0 ? requested : defaultChain(options.feature)
 
