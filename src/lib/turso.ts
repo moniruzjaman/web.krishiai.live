@@ -18,17 +18,42 @@ import { createClient, type Client } from '@libsql/client/http';
 // ─── Singleton Turso client ────────────────────────────────────
 let _tursoClient: Client | null = null;
 
+/**
+ * Resolve supported Turso environment-variable pairs.
+ *
+ * The canonical names are preferred, while existing Vercel deployments may
+ * still use TURSO_URL or the WEB_AGRI_WISDOM-prefixed pair.
+ */
+export function getTursoConfig(): { url: string; authToken: string } | null {
+  const pairs = [
+    { url: process.env.TURSO_DATABASE_URL, authToken: process.env.TURSO_AUTH_TOKEN },
+    { url: process.env.TURSO_URL, authToken: process.env.TURSO_AUTH_TOKEN },
+    {
+      url: process.env.WEB_AGRI_WISDOM_TURSO_DATABASE_URL,
+      authToken: process.env.WEB_AGRI_WISDOM_TURSO_AUTH_TOKEN,
+    },
+  ];
+
+  const match = pairs.find(
+    (pair): pair is { url: string; authToken: string } =>
+      Boolean(pair.url?.trim() && pair.authToken?.trim()),
+  );
+
+  return match ? { url: match.url.trim(), authToken: match.authToken.trim() } : null;
+}
+
 export function hasTurso(): boolean {
-  return !!(process.env.TURSO_DATABASE_URL && process.env.TURSO_AUTH_TOKEN);
+  return getTursoConfig() !== null;
 }
 
 export function getTursoClient(): Client | null {
   if (_tursoClient) return _tursoClient;
-  if (!hasTurso()) return null;
+  const config = getTursoConfig();
+  if (!config) return null;
 
   _tursoClient = createClient({
-    url: process.env.TURSO_DATABASE_URL!,
-    authToken: process.env.TURSO_AUTH_TOKEN!,
+    url: config.url,
+    authToken: config.authToken,
   });
 
   return _tursoClient;
