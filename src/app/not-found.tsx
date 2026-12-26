@@ -1,5 +1,5 @@
 /**
- * KrishiAI — Custom 404 Page (Bengali)
+ * কৃষি প্রজ্ঞা — Custom 404 Page (Bengali)
  */
 import Link from "next/link";
 

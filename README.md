@@ -1,6 +1,6 @@
-# KrishiAI — বাংলাদেশ কৃষি AI প্ল্যাটফর্ম
+# কৃষি প্রজ্ঞা — বাংলাদেশ কৃষি জ্ঞান ও পরামর্শ প্ল্যাটফর্ম
 
-চাষাবাদের জন্য স্মার্ট ও নির্ভরযোগ্য। বাংলাদেশের কৃষকদের জন্য AI-চালিত স্মার্ট কৃষি প্ল্যাটফর্ম — ফসলের রোগ নির্ণয়, আবহাওয়া পরামর্শ, বাজার মূল্য, মাটি বিশ্লেষণ ও ফসল তথ্যভাণ্ডার সবকিছু বিনামূল্যে।
+শিখি, শিখাই, এগিয়ে যাই। বাংলাদেশের কৃষকদের জন্য বিজ্ঞানভিত্তিক কৃষি জ্ঞান ও ব্যবহারিক পরামর্শের বাংলা-প্রথম প্ল্যাটফর্ম — ফসলের রোগ নির্ণয়, আবহাওয়া পরামর্শ, বাজার মূল্য, মাটি বিশ্লেষণ ও ফসল তথ্যভাণ্ডার সবকিছু বিনামূল্যে।
 
 **লাইভ:** [web.krishiai.live](https://web.krishiai.live)
 
@@ -196,8 +196,8 @@ npm run lint           # eslint
 
 | ওয়ার্কফ্লো | ফাইল | যাচাই |
 | ----------- | ---- | ----- |
-| KrishiAI — Validate | `.github/workflows/validate.yml` | `npm ci` → `typecheck` → `lint` → `test` → `test:news` → `build` |
-| KrishiAI — Branding Check | `.github/workflows/branding-check.yml` | ব্র্যান্ডিং ফাইল, মেটা ট্যাগ, ম্যানিফেস্ট, build |
+| কৃষি প্রজ্ঞা — Validate | `.github/workflows/validate.yml` | `npm ci` → `typecheck` → `lint` → `test` → `test:news` → `build` |
+| কৃষি প্রজ্ঞা — Branding Check | `.github/workflows/branding-check.yml` | ব্র্যান্ডিং ফাইল, মেটা ট্যাগ, ম্যানিফেস্ট, build |
 
 ট্রিগার ব্রাঞ্চ: `main`, `production`, `production-v2`, `v3.0.0`, `v4.0`
 

@@ -13,12 +13,13 @@ import Providers from "@/components/Providers";
 import { Analytics } from "@vercel/analytics/next";
 
 export const metadata: Metadata = {
-  title: "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
+  title: "কৃষি প্রজ্ঞা | স্মার্ট কৃষি জ্ঞান ও পরামর্শ",
   description:
-    "বাংলাদেশের কৃষকদের জন্য বাংলা-প্রথম স্মার্ট কৃষি প্ল্যাটফর্ম — ফসল নির্ণয়, আবহাওয়া বুদ্ধিমত্তা, মাটি, বাজার, কৃষি টুল ও শেখার উপকরণ।",
+    "কৃষি প্রজ্ঞা — বাংলাদেশের কৃষকদের জন্য বাংলা-প্রথম কৃষি জ্ঞান, ফসল পরামর্শ, রোগ নির্ণয়, আবহাওয়া, বাজার ও শেখার উপকরণ।",
   keywords: [
     "কৃষি",
-    "KrishiAI",
+    "কৃষি প্রজ্ঞা",
+    "Krishi Proggya",
     "বাংলাদেশ",
     "কৃষক",
     "ফসল",
@@ -33,9 +34,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/brand-logo.png", sizes: "192x192", type: "image/png" },
     ],
     apple: [
       { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
@@ -44,27 +43,27 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "KrishiAI",
+    title: "কৃষি প্রজ্ঞা",
   },
   metadataBase: new URL("https://webkrishiailive.vercel.app"),
   openGraph: {
-    title: "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
+    title: "কৃষি প্রজ্ঞা | স্মার্ট কৃষি জ্ঞান ও পরামর্শ",
     description: "চাষাবাদের জন্য স্মার্ট ও নির্ভরযোগ্য",
     type: "website",
     url: "/",
-    siteName: "KrishiAI",
+    siteName: "কৃষি প্রজ্ঞা",
     images: [
       {
         url: "/og-image.jpeg",
         width: 1200,
         height: 630,
-        alt: "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
+        alt: "কৃষি প্রজ্ঞা — শিখি, শিখাই, এগিয়ে যাই",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "KrishiAI – কৃষি AI প্ল্যাটফর্ম",
+    title: "কৃষি প্রজ্ঞা | স্মার্ট কৃষি জ্ঞান ও পরামর্শ",
     description: "চাষাবাদের জন্য স্মার্ট ও নির্ভরযোগ্য",
     images: ["/og-image.jpeg"],
   },
@@ -84,10 +83,10 @@ export default function RootLayout({
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@300;400;500;600;700;800&display=swap"
         />
-        <meta name="theme-color" content="#0b6623" />
+        <meta name="theme-color" content="#0B4D2A" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
-        <link rel="icon" type="image/png" href="/icons/icon-192.png" sizes="192x192" />
-        <link rel="icon" type="image/png" href="/icons/icon-512.png" sizes="512x512" />
+        <link rel="icon" type="image/png" href="/brand-logo.png" sizes="192x192" />
+        
       </head>
       <body
         className="antialiased bg-background text-foreground"

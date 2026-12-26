@@ -115,8 +115,8 @@ export const LIVE_APPS: LiveApp[] = [
   },
   {
     "id": "krishi-ai",
-    "title": "Krishi AI — Agricultural Assistant",
-    "description": "বাংলাদেশের কৃষকদের জন্য বাংলা-প্রথম কৃষি সহায়ক—ফসল, রোগ, আবহাওয়া ও মাঠভিত্তিক পরামর্শ।",
+    "title": "কৃষি প্রজ্ঞা — Agricultural Assistant",
+    "description": "কৃষি প্রজ্ঞা — বাংলাদেশের কৃষকদের জন্য বাংলা-প্রথম কৃষি জ্ঞান, ফসল, রোগ, আবহাওয়া ও মাঠভিত্তিক পরামর্শ।",
     "url": "https://krishiai.live",
     "repoUrl": "https://github.com/moniruzjaman/krishi-ai",
     "image": null,
@@ -269,8 +269,8 @@ export const LIVE_APPS: LiveApp[] = [
   },
   {
     "id": "krishiai4.0",
-    "title": "KrishiAI 4.0",
-    "description": "KrishiAI-এর একটি বিকল্প/পূর্ববর্তী সংস্করণ।",
+    "title": "কৃষি প্রজ্ঞা 4.0 · পূর্ববর্তী সংস্করণ",
+    "description": "কৃষি প্রজ্ঞার আগের একটি বিকল্প সংস্করণ।",
     "url": "https://krishiai4-0.vercel.app",
     "repoUrl": "https://github.com/moniruzjaman/krishiai4.0",
     "image": null,
@@ -280,8 +280,8 @@ export const LIVE_APPS: LiveApp[] = [
   },
   {
     "id": "KrishiAI-3.0",
-    "title": "KrishiAI 3.0",
-    "description": "KrishiAI স্মার্ট কৃষি ইকোসিস্টেমের একটি পূর্ববর্তী সংস্করণ।",
+    "title": "কৃষি প্রজ্ঞা 3.0 · পূর্ববর্তী সংস্করণ",
+    "description": "কৃষি প্রজ্ঞা স্মার্ট কৃষি ইকোসিস্টেমের একটি পূর্ববর্তী সংস্করণ।",
     "url": "https://krishi-ai-3-0-ashy.vercel.app",
     "repoUrl": "https://github.com/moniruzjaman/KrishiAI-3.0",
     "image": null,
@@ -291,8 +291,8 @@ export const LIVE_APPS: LiveApp[] = [
   },
   {
     "id": "krishiai-v2",
-    "title": "KrishiAI v2",
-    "description": "KrishiAI-এর একটি পূর্ববর্তী সংস্করণ—বাংলা কৃষি পরামর্শ ও সহায়তা।",
+    "title": "কৃষি প্রজ্ঞা v2 · পূর্ববর্তী সংস্করণ",
+    "description": "কৃষি প্রজ্ঞার একটি পূর্ববর্তী সংস্করণ—বাংলা কৃষি পরামর্শ ও সহায়তা।",
     "url": "https://krishiai-v2.vercel.app",
     "repoUrl": "https://github.com/moniruzjaman/krishiai-v2",
     "image": "https://krishiai-v2.vercel.app/og-image.svg",

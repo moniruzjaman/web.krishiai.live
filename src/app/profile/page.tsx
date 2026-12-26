@@ -484,7 +484,7 @@ export default function ProfilePage() {
       >
         <div className="absolute -bottom-px left-0 right-0 h-5 bg-white rounded-t-[20px]" />
         <div className="text-[11px] text-white/50 tracking-widest font-bold mb-2">
-          KRISHI AI
+          কৃষি প্রজ্ঞা
         </div>
         <h1 className="text-[22px] font-bold text-white mb-4">
           👤 প্রোফাইল
@@ -556,7 +556,7 @@ export default function ProfilePage() {
                   </svg>
                 </div>
                 <div className="text-[11px] text-white/70">
-                  কৃষি AI ব্যবহারকারী
+                  কৃষি প্রজ্ঞা ব্যবহারকারী
                 </div>
                 <div className="flex items-center gap-1 mt-1">
                   <span className="w-1.5 h-1.5 bg-green-400 rounded-full" />
@@ -828,7 +828,7 @@ export default function ProfilePage() {
                       const subscribed = await subscribeToPush();
                       const permissionNow: NotificationPermission = Notification.permission;
                       if (subscribed) {
-                        new Notification("কৃষি AI 🌾", {
+                        new Notification("কৃষি প্রজ্ঞা 🌾", {
                           body: "বিজ্ঞপ্তি সক্রিয় হয়েছে! আপনি আবহাওয়া সতর্কতা ও কৃষি পরামর্শ পাবেন।",
                           icon: "/icons/icon-192.png",
                         });
@@ -1019,7 +1019,7 @@ export default function ProfilePage() {
 
         {/* ═══ Version Footer ══════════════════════════════════════════════ */}
         <div className="text-center mt-4 text-[10px] text-gray-400 dark:text-gray-500">
-          কৃষি AI v3.0.0 · © ২০২৫
+          কৃষি প্রজ্ঞা v3.0.0 · © ২০২৫
         </div>
       </div>
     </div>

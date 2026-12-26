@@ -38,11 +38,11 @@ export default function SplashScreen({ onFinish }: { onFinish: () => void }) {
         }}
       >
         <div className="w-24 h-24 rounded-3xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
-          <span className="text-5xl">🌾</span>
+          <img src="/brand-logo.png" alt="কৃষি প্রজ্ঞা" width={96} height={96} className="h-24 w-24 rounded-full object-cover shadow-lg" />
         </div>
         <div className="text-center">
-          <h1 className="text-3xl font-bold text-white">কৃষি AI</h1>
-          <p className="text-white/70 text-sm mt-1">স্মার্ট কৃষি সহায়ক</p>
+          <h1 className="text-3xl font-bold text-white">কৃষি প্রজ্ঞা</h1>
+          <p className="text-white/70 text-sm mt-1">শিখি, শিখাই, এগিয়ে যাই।</p>
         </div>
       </div>
 
